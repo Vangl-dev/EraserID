@@ -20,6 +20,11 @@ from exporters.yaml_export import (
     salvar_mapa_yaml,
 )
 
+from processors.processor import (
+    processar_arquivo,
+    processar_pasta,
+)
+
 
 class DropArea(QFrame):
     def __init__(self):
@@ -136,8 +141,30 @@ class MainWindow(QWidget):
             return
 
         self.status.setText(
-            f"Pasta selecionada:\n{pasta}\n\n(Processamento em lote virá na V0.2)"
+            "Processando pasta..."
         )
+
+        try:
+            resultado = processar_pasta(
+                pasta
+            )
+
+            self.status.setText(
+                f"""
+    ✓ Processamento concluído
+
+    Arquivos processados:
+    {resultado["processados"]}
+
+    Erros:
+    {resultado["erros"]}
+    """
+            )
+
+        except Exception as e:
+            self.status.setText(
+                f"Erro:\n{e}"
+            )
 
     def selecionar_arquivo(self):
         arquivos, _ = QFileDialog.getOpenFileNames(
@@ -153,38 +180,25 @@ class MainWindow(QWidget):
         self.status.setText("Convertendo...")
 
         try:
-            markdown = converter_para_markdown(arquivo)
-
-            anonimizado, mapa = anonimizar(markdown)
-
-            md_original = salvar_markdown(
-                markdown,
-                arquivo
-            )
-
-            md_anon = salvar_markdown_anon(
-                anonimizado,
-                arquivo
-            )
-
-            yaml_saida = salvar_mapa_yaml(
-                mapa,
+            resultado = processar_arquivo(
                 arquivo
             )
 
             self.status.setText(
                 f"""
-            ✓ Markdown gerado
+        ✓ Markdown gerado
 
-            ✓ Markdown anonimizado
+        ✓ Markdown anonimizado
 
-            ✓ YAML gerado
+        ✓ YAML gerado
 
-            {md_original}
-            """
+        {resultado["markdown"]}
+        """
             )
 
         except Exception as e:
             self.status.setText(
                 f"Erro:\n{e}"
             )
+
+        
