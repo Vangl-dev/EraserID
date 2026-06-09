@@ -61,7 +61,7 @@ class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("AnonMD")
+        self.setWindowTitle("EraserID")
         self.resize(800, 600)
 
         self.setStyleSheet("""
@@ -86,7 +86,7 @@ class MainWindow(QWidget):
 
         layout = QVBoxLayout(self)
 
-        titulo = QLabel("Anonimização Documental")
+        titulo = QLabel("EraserID")
         titulo.setAlignment(Qt.AlignCenter)
 
         titulo.setStyleSheet("""
@@ -97,6 +97,16 @@ class MainWindow(QWidget):
 
         layout.addWidget(titulo)
 
+        subtitulo = QLabel("Anonimização documental para IA e RAG")
+        subtitulo.setAlignment(Qt.AlignCenter)
+
+        subtitulo.setStyleSheet("""
+            color: #6B7280;
+            margin-bottom: 15px;
+        """)
+
+        layout.addWidget(subtitulo)
+
         self.drop_area = DropArea()
         layout.addWidget(self.drop_area)
 
@@ -105,10 +115,29 @@ class MainWindow(QWidget):
 
         layout.addWidget(btn_arquivo)
 
+        btn_pasta = QPushButton("Selecionar Pasta")
+        btn_pasta.clicked.connect(self.selecionar_pasta)
+
+        layout.addWidget(btn_pasta)
+
+
         self.status = QLabel("")
         self.status.setAlignment(Qt.AlignCenter)
 
         layout.addWidget(self.status)
+
+    def selecionar_pasta(self):
+        pasta = QFileDialog.getExistingDirectory(
+            self,
+            "Selecionar pasta"
+        )
+
+        if not pasta:
+            return
+
+        self.status.setText(
+            f"Pasta selecionada:\n{pasta}\n\n(Processamento em lote virá na V0.2)"
+        )
 
     def selecionar_arquivo(self):
         arquivos, _ = QFileDialog.getOpenFileNames(
