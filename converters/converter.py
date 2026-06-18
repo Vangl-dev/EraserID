@@ -1,12 +1,35 @@
 from pathlib import Path
 
+import fitz
 from markitdown import MarkItDown
 
 
+def converter_pdf(arquivo):
+    pdf = fitz.open(arquivo)
+
+    texto = ""
+
+    for pagina in pdf:
+        texto += pagina.get_text()
+
+    pdf.close()
+
+    return texto
+
+
 def converter_para_markdown(arquivo):
+    arquivo = Path(arquivo)
+
+    if arquivo.suffix.lower() == ".pdf":
+        return converter_pdf(
+            str(arquivo)
+        )
+
     md = MarkItDown()
 
-    resultado = md.convert(arquivo)
+    resultado = md.convert(
+        str(arquivo)
+    )
 
     return resultado.text_content
 

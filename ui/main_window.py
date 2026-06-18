@@ -1,3 +1,4 @@
+import subprocess
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QWidget,
@@ -6,6 +7,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QFileDialog,
     QFrame,
+    QCheckBox,
 )
 
 from converters.converter import (
@@ -32,14 +34,6 @@ class DropArea(QFrame):
 
         self.setAcceptDrops(True)
 
-        self.setStyleSheet("""
-            QFrame {
-                border: 2px dashed #0F766E;
-                border-radius: 12px;
-                background-color: white;
-            }
-        """)
-
         layout = QVBoxLayout(self)
 
         self.label = QLabel(
@@ -47,6 +41,8 @@ class DropArea(QFrame):
         )
 
         self.label.setAlignment(Qt.AlignCenter)
+        self.setFrameShape(QFrame.Box)
+        self.setFrameShadow(QFrame.Plain)
 
         layout.addWidget(self.label)
 
@@ -69,51 +65,54 @@ class MainWindow(QWidget):
         self.setWindowTitle("EraserID")
         self.resize(800, 600)
 
-        self.setStyleSheet("""
-            QWidget {
-                background-color: #FAFAFA;
-                color: #1F2937;
-                font-size: 14px;
-            }
-
-            QPushButton {
-                background-color: #0F766E;
-                color: white;
-                border: none;
-                border-radius: 8px;
-                padding: 10px;
-            }
-
-            QPushButton:hover {
-                background-color: #115E59;
-            }
-        """)
-
         layout = QVBoxLayout(self)
 
         titulo = QLabel("EraserID")
-        titulo.setAlignment(Qt.AlignCenter)
 
-        titulo.setStyleSheet("""
-            font-size: 24px;
-            font-weight: bold;
-            margin: 20px;
-        """)
+        subtitulo = QLabel(
+            "Anonimização e preparação documental"
+        )
+
+        subtitulo.setAlignment(
+            Qt.AlignCenter
+        )
+
+        layout.addWidget(subtitulo)
+        titulo.setAlignment(Qt.AlignCenter)
 
         layout.addWidget(titulo)
 
         subtitulo = QLabel("Anonimização documental para IA e RAG")
         subtitulo.setAlignment(Qt.AlignCenter)
 
-        subtitulo.setStyleSheet("""
-            color: #6B7280;
-            margin-bottom: 15px;
-        """)
-
         layout.addWidget(subtitulo)
 
         self.drop_area = DropArea()
         layout.addWidget(self.drop_area)
+
+        self.chk_md = QCheckBox(
+            "Gerar Markdown Original"
+        )
+
+        self.chk_md.setChecked(True)
+
+        layout.addWidget(self.chk_md)
+
+        self.chk_anon = QCheckBox(
+            "Gerar Markdown Anonimizado"
+        )
+
+        self.chk_anon.setChecked(True)
+
+        layout.addWidget(self.chk_anon)
+
+        self.chk_yaml = QCheckBox(
+            "Gerar YAML"
+        )
+
+        self.chk_yaml.setChecked(True)
+
+        layout.addWidget(self.chk_yaml)
 
         btn_arquivo = QPushButton("Selecionar Arquivos")
         btn_arquivo.clicked.connect(self.selecionar_arquivo)
@@ -123,13 +122,42 @@ class MainWindow(QWidget):
         btn_pasta = QPushButton("Selecionar Pasta")
         btn_pasta.clicked.connect(self.selecionar_pasta)
 
+        btn_resultados = QPushButton(
+            "Abrir Resultados"
+        )
+
+        btn_resultados.clicked.connect(
+            self.abrir_resultados
+        )
+
+        layout.addWidget(btn_resultados)
+
         layout.addWidget(btn_pasta)
+        btn_resultados = QPushButton(
+            "Abrir Resultados"
+        )
+
+        btn_resultados.clicked.connect(
+            self.abrir_resultados
+        )
+
+        layout.addWidget(
+            btn_resultados
+        )
 
 
         self.status = QLabel("")
         self.status.setAlignment(Qt.AlignCenter)
 
         layout.addWidget(self.status)
+    def abrir_resultados(self):
+        subprocess.Popen(
+            ["xdg-open", "output"]
+        )    
+    def abrir_resultados(self):
+        subprocess.Popen(
+            ["xdg-open", "output"]
+        )
 
     def selecionar_pasta(self):
         pasta = QFileDialog.getExistingDirectory(
@@ -146,9 +174,11 @@ class MainWindow(QWidget):
 
         try:
             resultado = processar_pasta(
-                pasta
+                pasta,
+                gerar_md = self.chk_md.isChecked(),
+                gerar_anon = self.chk_anon.isChecked(),
+                gerar_yaml = self.chk_yaml.isChecked(),
             )
-
             self.status.setText(
                 f"""
     ✓ Processamento concluído
@@ -181,19 +211,31 @@ class MainWindow(QWidget):
 
         try:
             resultado = processar_arquivo(
-                arquivo
+                arquivo,
+                gerar_md = self.chk_md.isChecked(),
+                gerar_anon = self.chk_anon.isChecked(),
+                gerar_yaml = self.chk_yaml.isChecked(),
             )
 
+            mensagens = []
+
+            if "markdown" in resultado:
+                mensagens.append(
+                    "✓ Markdown original"
+                )
+
+            if "anon" in resultado:
+                mensagens.append(
+                    "✓ Markdown anonimizado"
+                )
+
+            if "yaml" in resultado:
+                mensagens.append(
+                    "✓ YAML"
+                )
+
             self.status.setText(
-                f"""
-        ✓ Markdown gerado
-
-        ✓ Markdown anonimizado
-
-        ✓ YAML gerado
-
-        {resultado["markdown"]}
-        """
+                "\n".join(mensagens)
             )
 
         except Exception as e:

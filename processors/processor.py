@@ -11,35 +11,51 @@ from exporters.yaml_export import (
 )
 
 
-def processar_arquivo(arquivo):
-    markdown = converter_para_markdown(arquivo)
-
-    anonimizado, mapa = anonimizar(markdown)
-
-    md_original = salvar_markdown(
-        markdown,
+def processar_arquivo(
+    arquivo,
+    gerar_md=True,
+    gerar_anon=True,
+    gerar_yaml=True,
+):
+    markdown = converter_para_markdown(
         arquivo
     )
 
-    md_anon = salvar_markdown_anon(
-        anonimizado,
-        arquivo
+    anonimizado, mapa = anonimizar(
+        markdown
     )
 
-    yaml_saida = salvar_mapa_yaml(
-        mapa,
-        arquivo
-    )
+    resultado = {}
 
-    return {
-        "markdown": md_original,
-        "anon": md_anon,
-        "yaml": yaml_saida,
-    }
+    if gerar_md:
+        resultado["markdown"] = salvar_markdown(
+            markdown,
+            arquivo
+        )
+
+    if gerar_anon:
+        resultado["anon"] = salvar_markdown_anon(
+            anonimizado,
+            arquivo
+        )
+
+    if gerar_yaml:
+        resultado["yaml"] = salvar_mapa_yaml(
+            mapa,
+            arquivo
+        )
+
+    return resultado
+
 from pathlib import Path
 
 
-def processar_pasta(pasta):
+def processar_pasta(
+    pasta,
+    gerar_md=True,
+    gerar_anon=True,
+    gerar_yaml=True,
+):
     pasta = Path(pasta)
 
     processados = 0
@@ -63,11 +79,19 @@ def processar_pasta(pasta):
 
         try:
             processar_arquivo(
-                str(arquivo)
+                str(arquivo),
+                gerar_md=gerar_md,
+                gerar_anon=gerar_anon,
+                gerar_yaml=gerar_yaml,
             )
+
             processados += 1
 
-        except Exception:
+        except Exception as e:
+            print(
+                f"Erro ao processar {arquivo}: {e}"
+            )
+
             erros += 1
 
     return {
