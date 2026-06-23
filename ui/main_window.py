@@ -1,4 +1,6 @@
 import subprocess
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QWidget,
@@ -10,18 +12,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
 )
 
-from converters.converter import (
-    converter_para_markdown,
-    salvar_markdown,
-    salvar_markdown_anon,
-)
-
-from anonymizer.anonymizer import anonimizar
-
-from exporters.yaml_export import (
-    salvar_mapa_yaml,
-)
-
 from processors.processor import (
     processar_arquivo,
     processar_pasta,
@@ -29,69 +19,83 @@ from processors.processor import (
 
 
 class DropArea(QFrame):
+
     def __init__(self):
         super().__init__()
 
         self.setAcceptDrops(True)
+        self.setFrameShape(QFrame.Box)
+        self.setFrameShadow(QFrame.Plain)
 
         layout = QVBoxLayout(self)
 
         self.label = QLabel(
-            "Arraste arquivos ou pastas aqui\n\nPDF • DOCX • ODT • TXT"
+            "Arraste arquivos ou pastas aqui\n\n"
+            "PDF • DOCX • ODT • TXT • HTML"
         )
 
         self.label.setAlignment(Qt.AlignCenter)
-        self.setFrameShape(QFrame.Box)
-        self.setFrameShadow(QFrame.Plain)
 
         layout.addWidget(self.label)
 
     def dragEnterEvent(self, event):
+
         if event.mimeData().hasUrls():
             event.acceptProposedAction()
 
     def dropEvent(self, event):
-        arquivos = [url.toLocalFile() for url in event.mimeData().urls()]
+
+        arquivos = [
+            url.toLocalFile()
+            for url in event.mimeData().urls()
+        ]
 
         self.label.setText(
-            "Selecionado:\n\n" + "\n".join(arquivos[:5])
+            "Selecionado:\n\n"
+            + "\n".join(arquivos[:5])
         )
 
 
 class MainWindow(QWidget):
+
     def __init__(self):
         super().__init__()
 
         self.setWindowTitle("EraserID")
         self.resize(800, 600)
 
+        self.pasta_saida = (
+            Path.home()
+            / "Documentos"
+            / "EraserID"
+        )
+
+        self.pasta_saida.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
         layout = QVBoxLayout(self)
 
         titulo = QLabel("EraserID")
-
-        subtitulo = QLabel(
-            "Anonimização e preparação documental"
-        )
-
-        subtitulo.setAlignment(
-            Qt.AlignCenter
-        )
-
-        layout.addWidget(subtitulo)
         titulo.setAlignment(Qt.AlignCenter)
 
         layout.addWidget(titulo)
 
-        subtitulo = QLabel("Anonimização documental para IA e RAG")
+        subtitulo = QLabel(
+            "Anonimização documental para IA e RAG"
+        )
+
         subtitulo.setAlignment(Qt.AlignCenter)
 
         layout.addWidget(subtitulo)
 
         self.drop_area = DropArea()
+
         layout.addWidget(self.drop_area)
 
         self.chk_md = QCheckBox(
-            "Gerar Markdown Original"
+            "Gerar Markdown original"
         )
 
         self.chk_md.setChecked(True)
@@ -99,7 +103,7 @@ class MainWindow(QWidget):
         layout.addWidget(self.chk_md)
 
         self.chk_anon = QCheckBox(
-            "Gerar Markdown Anonimizado"
+            "Gerar Markdown anonimizado"
         )
 
         self.chk_anon.setChecked(True)
@@ -113,14 +117,43 @@ class MainWindow(QWidget):
         self.chk_yaml.setChecked(True)
 
         layout.addWidget(self.chk_yaml)
+        self.lbl_saida = QLabel(
+            str(self.pasta_saida)
+        )
 
-        btn_arquivo = QPushButton("Selecionar Arquivos")
-        btn_arquivo.clicked.connect(self.selecionar_arquivo)
+        self.lbl_saida.setWordWrap(True)
+
+        layout.addWidget(self.lbl_saida)
+
+        btn_saida = QPushButton(
+            "Alterar pasta de saída"
+        )
+
+        btn_saida.clicked.connect(
+            self.alterar_pasta_saida
+        )
+
+        layout.addWidget(btn_saida)
+
+        btn_arquivo = QPushButton(
+            "Selecionar Arquivos"
+        )
+
+        btn_arquivo.clicked.connect(
+            self.selecionar_arquivo
+        )
 
         layout.addWidget(btn_arquivo)
 
-        btn_pasta = QPushButton("Selecionar Pasta")
-        btn_pasta.clicked.connect(self.selecionar_pasta)
+        btn_pasta = QPushButton(
+            "Processar Pasta"
+        )
+
+        btn_pasta.clicked.connect(
+            self.selecionar_pasta
+        )
+
+        layout.addWidget(btn_pasta)
 
         btn_resultados = QPushButton(
             "Abrir Resultados"
@@ -132,37 +165,66 @@ class MainWindow(QWidget):
 
         layout.addWidget(btn_resultados)
 
-        layout.addWidget(btn_pasta)
-        btn_resultados = QPushButton(
-            "Abrir Resultados"
+        self.status = QLabel("Pronto.")
+
+        self.status.setAlignment(
+            Qt.AlignCenter
         )
-
-        btn_resultados.clicked.connect(
-            self.abrir_resultados
-        )
-
-        layout.addWidget(
-            btn_resultados
-        )
-
-
-        self.status = QLabel("")
-        self.status.setAlignment(Qt.AlignCenter)
 
         layout.addWidget(self.status)
-    def abrir_resultados(self):
-        subprocess.Popen(
-            ["xdg-open", "output"]
-        )    
-    def abrir_resultados(self):
-        subprocess.Popen(
-            ["xdg-open", "output"]
+
+        self.setStyleSheet(
+            """
+            QWidget {
+                background: #FAFAFA;
+                color: #1F2937;
+                font-size: 14px;
+            }
+
+            QPushButton {
+                background: #0F766E;
+                color: white;
+                border: none;
+                border-radius: 8px;
+                padding: 10px;
+            }
+
+            QPushButton:hover {
+                background: #115E59;
+            }
+            """
         )
 
-    def selecionar_pasta(self):
+    def alterar_pasta_saida(self):
+
         pasta = QFileDialog.getExistingDirectory(
             self,
-            "Selecionar pasta"
+            "Selecionar pasta de saída",
+            str(self.pasta_saida),
+        )
+
+        if not pasta:
+            return
+
+        self.pasta_saida = Path(pasta)
+
+        self.lbl_saida.setText(
+            str(self.pasta_saida)
+        )
+
+    def abrir_resultados(self):
+
+        subprocess.Popen(
+            [
+                "xdg-open",
+                str(self.pasta_saida),
+            ]
+        )        
+    def selecionar_pasta(self):
+
+        pasta = QFileDialog.getExistingDirectory(
+            self,
+            "Selecionar pasta para processamento",
         )
 
         if not pasta:
@@ -173,33 +235,37 @@ class MainWindow(QWidget):
         )
 
         try:
+
             resultado = processar_pasta(
                 pasta,
-                gerar_md = self.chk_md.isChecked(),
-                gerar_anon = self.chk_anon.isChecked(),
-                gerar_yaml = self.chk_yaml.isChecked(),
+                gerar_md=self.chk_md.isChecked(),
+                gerar_anon=self.chk_anon.isChecked(),
+                gerar_yaml=self.chk_yaml.isChecked(),
             )
+
             self.status.setText(
                 f"""
-    ✓ Processamento concluído
+✓ Processamento concluído
 
-    Arquivos processados:
-    {resultado["processados"]}
+Arquivos processados:
+{resultado["processados"]}
 
-    Erros:
-    {resultado["erros"]}
-    """
+Erros:
+{resultado["erros"]}
+"""
             )
 
         except Exception as e:
+
             self.status.setText(
                 f"Erro:\n{e}"
             )
 
     def selecionar_arquivo(self):
+
         arquivos, _ = QFileDialog.getOpenFileNames(
             self,
-            "Selecionar documentos"
+            "Selecionar documentos",
         )
 
         if not arquivos:
@@ -207,14 +273,17 @@ class MainWindow(QWidget):
 
         arquivo = arquivos[0]
 
-        self.status.setText("Convertendo...")
+        self.status.setText(
+            "Convertendo..."
+        )
 
         try:
+
             resultado = processar_arquivo(
                 arquivo,
-                gerar_md = self.chk_md.isChecked(),
-                gerar_anon = self.chk_anon.isChecked(),
-                gerar_yaml = self.chk_yaml.isChecked(),
+                gerar_md=self.chk_md.isChecked(),
+                gerar_anon=self.chk_anon.isChecked(),
+                gerar_yaml=self.chk_yaml.isChecked(),
             )
 
             mensagens = []
@@ -234,13 +303,32 @@ class MainWindow(QWidget):
                     "✓ YAML"
                 )
 
+            if not mensagens:
+                mensagens.append(
+                    "✓ Processamento concluído"
+                )
+
             self.status.setText(
                 "\n".join(mensagens)
             )
 
         except Exception as e:
+
             self.status.setText(
                 f"Erro:\n{e}"
             )
+    def atualizar_status(self, mensagem):
 
-        
+        self.status.setText(
+            mensagem
+        )
+
+        self.status.repaint()
+
+    def closeEvent(self, event):
+
+        self.atualizar_status(
+            "Encerrando..."
+        )
+
+        event.accept()                
