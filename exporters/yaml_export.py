@@ -1,16 +1,37 @@
 from pathlib import Path
+
 import yaml
 
 
-def salvar_mapa_yaml(mapa, arquivo_original):
+def salvar_mapa_yaml(
+    mapa,
+    arquivo_original,
+    pasta_saida=None,
+):
+
     arquivo_original = Path(arquivo_original)
 
-    pasta_saida = Path("output") / arquivo_original.stem
-    pasta_saida.mkdir(parents=True, exist_ok=True)
+    if pasta_saida is None:
+        pasta_saida = Path("output")
 
-    destino = pasta_saida / f"{arquivo_original.stem}_mapa.yml"
+    pasta_saida = Path(pasta_saida)
 
-    with open(destino, "w", encoding="utf-8") as f:
+    pasta_saida.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    destino = (
+        pasta_saida
+        / f"{arquivo_original.stem}_mapa.yml"
+    )
+
+    with open(
+        destino,
+        "w",
+        encoding="utf-8",
+    ) as f:
+
         yaml.dump(
             mapa,
             f,

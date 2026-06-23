@@ -34,33 +34,63 @@ def converter_para_markdown(arquivo):
     return resultado.text_content
 
 
-def salvar_markdown(texto, arquivo_original):
+def salvar_markdown(
+    texto,
+    arquivo_original,
+    pasta_saida=None,
+):
+
     arquivo_original = Path(arquivo_original)
 
-    pasta_saida = Path("output") / arquivo_original.stem
-    pasta_saida.mkdir(parents=True, exist_ok=True)
+    if pasta_saida is None:
+        pasta_saida = Path("output")
 
-    destino = pasta_saida / f"{arquivo_original.stem}.md"
+    pasta_saida = Path(pasta_saida)
+
+    pasta_saida.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    destino = (
+        pasta_saida /
+        f"{arquivo_original.stem}.md"
+    )
 
     destino.write_text(
         texto,
-        encoding="utf-8"
+        encoding="utf-8",
     )
 
     return destino
 
 
-def salvar_markdown_anon(texto, arquivo_original):
+def salvar_markdown_anon(
+    texto,
+    arquivo_original,
+    pasta_saida=None,
+):
+
     arquivo_original = Path(arquivo_original)
 
-    pasta_saida = Path("output") / arquivo_original.stem
-    pasta_saida.mkdir(parents=True, exist_ok=True)
+    if pasta_saida is None:
+        pasta_saida = Path("output")
 
-    destino = pasta_saida / f"{arquivo_original.stem}_anon.md"
+    pasta_saida = Path(pasta_saida)
+
+    pasta_saida.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    destino = (
+        pasta_saida /
+        f"{arquivo_original.stem}_anon.md"
+    )
 
     destino.write_text(
         texto,
-        encoding="utf-8"
+        encoding="utf-8",
     )
 
     return destino

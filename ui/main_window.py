@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QCheckBox,
+    QProgressBar,
 )
 
 from processors.processor import (
@@ -164,6 +165,17 @@ class MainWindow(QWidget):
         layout.addLayout(
             pasta_layout
         )
+        self.progress = QProgressBar()
+
+        self.progress.setVisible(False)
+
+        self.progress.setTextVisible(False)
+
+        self.progress.setMinimumHeight(12)
+
+        layout.addWidget(
+            self.progress
+        )
 
         btn_arquivo = QPushButton(
             "Selecionar Arquivos"
@@ -255,6 +267,9 @@ class MainWindow(QWidget):
         self.status.setText(
             "Processando pasta..."
         )
+        self.progress.setVisible(True)
+
+        self.progress.setRange(0, 0)
 
         try:
 
@@ -263,7 +278,9 @@ class MainWindow(QWidget):
                 gerar_md=self.chk_md.isChecked(),
                 gerar_anon=self.chk_anon.isChecked(),
                 gerar_yaml=self.chk_yaml.isChecked(),
+                pasta_saida=self.pasta_saida,
             )
+            self.progress.setVisible(False)
 
             self.status.setText(
                 f"""
@@ -298,6 +315,9 @@ Erros:
         self.status.setText(
             "Convertendo..."
         )
+        self.progress.setVisible(True)
+
+        self.progress.setRange(0, 0)
 
         try:
 
@@ -306,6 +326,7 @@ Erros:
                 gerar_md=self.chk_md.isChecked(),
                 gerar_anon=self.chk_anon.isChecked(),
                 gerar_yaml=self.chk_yaml.isChecked(),
+                pasta_saida=self.pasta_saida,
             )
 
             mensagens = []
@@ -333,9 +354,11 @@ Erros:
             self.status.setText(
                 "\n".join(mensagens)
             )
+            self.progress.setVisible(False)
 
         except Exception as e:
-
+                        
+            self.progress.setVisible(False)
             self.status.setText(
                 f"Erro:\n{e}"
             )

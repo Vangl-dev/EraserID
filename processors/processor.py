@@ -16,6 +16,7 @@ def processar_arquivo(
     gerar_md=True,
     gerar_anon=True,
     gerar_yaml=True,
+    pasta_saida=None,
 ):
     markdown = converter_para_markdown(
         arquivo
@@ -30,19 +31,21 @@ def processar_arquivo(
     if gerar_md:
         resultado["markdown"] = salvar_markdown(
             markdown,
-            arquivo
+            arquivo,
+            pasta_saida=pasta_saida,
         )
 
     if gerar_anon:
         resultado["anon"] = salvar_markdown_anon(
             anonimizado,
-            arquivo
+            arquivo,
+            pasta_saida=pasta_saida,
         )
-
     if gerar_yaml:
         resultado["yaml"] = salvar_mapa_yaml(
             mapa,
-            arquivo
+            arquivo,
+            pasta_saida=pasta_saida,
         )
 
     return resultado
@@ -55,6 +58,7 @@ def processar_pasta(
     gerar_md=True,
     gerar_anon=True,
     gerar_yaml=True,
+    pasta_saida=None,
 ):
     pasta = Path(pasta)
 
@@ -83,6 +87,7 @@ def processar_pasta(
                 gerar_md=gerar_md,
                 gerar_anon=gerar_anon,
                 gerar_yaml=gerar_yaml,
+                pasta_saida=pasta_saida,
             )
 
             processados += 1
