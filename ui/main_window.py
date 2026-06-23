@@ -8,6 +8,7 @@ from PySide6.QtCore import (
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
+    QHBoxLayout,
     QLabel,
     QPushButton,
     QFileDialog,
@@ -131,23 +132,38 @@ class MainWindow(QWidget):
         self.chk_yaml.setChecked(True)
 
         layout.addWidget(self.chk_yaml)
+        pasta_layout = QHBoxLayout()
+
         self.lbl_saida = QLabel(
+            "📁 Documentos/EraserID"
+        )
+
+        self.lbl_saida.setToolTip(
             str(self.pasta_saida)
         )
 
-        self.lbl_saida.setWordWrap(True)
-
-        layout.addWidget(self.lbl_saida)
+        pasta_layout.addWidget(
+            self.lbl_saida,
+            1,
+        )
 
         btn_saida = QPushButton(
-            "Alterar pasta de saída"
+            "Alterar..."
         )
+
+        btn_saida.setMaximumWidth(120)
 
         btn_saida.clicked.connect(
             self.alterar_pasta_saida
         )
 
-        layout.addWidget(btn_saida)
+        pasta_layout.addWidget(
+            btn_saida
+        )
+
+        layout.addLayout(
+            pasta_layout
+        )
 
         btn_arquivo = QPushButton(
             "Selecionar Arquivos"
@@ -187,28 +203,7 @@ class MainWindow(QWidget):
 
         layout.addWidget(self.status)
 
-        self.setStyleSheet(
-            """
-            QWidget {
-                background: #FAFAFA;
-                color: #1F2937;
-                font-size: 14px;
-            }
-
-            QPushButton {
-                background: #0F766E;
-                color: white;
-                border: none;
-                border-radius: 8px;
-                padding: 10px;
-            }
-
-            QPushButton:hover {
-                background: #115E59;
-            }
-            """
-        )
-
+        
     def alterar_pasta_saida(self):
 
         pasta = QFileDialog.getExistingDirectory(
@@ -227,7 +222,15 @@ class MainWindow(QWidget):
             str(self.pasta_saida),
         )
 
+        nome = "/".join(
+            self.pasta_saida.parts[-2:]
+        )
+
         self.lbl_saida.setText(
+            f"📁 {nome}"
+        )
+
+        self.lbl_saida.setToolTip(
             str(self.pasta_saida)
         )
 
