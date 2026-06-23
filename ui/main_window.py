@@ -1,7 +1,10 @@
 import subprocess
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import (
+    Qt,
+    QSettings,
+)
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -16,7 +19,6 @@ from processors.processor import (
     processar_arquivo,
     processar_pasta,
 )
-
 
 class DropArea(QFrame):
 
@@ -61,13 +63,25 @@ class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
 
+        self.settings = QSettings(
+            "VanglDev",
+            "EraserID",
+        )
+
         self.setWindowTitle("EraserID")
         self.resize(800, 600)
 
-        self.pasta_saida = (
-            Path.home()
-            / "Documentos"
-            / "EraserID"
+        pasta_salva = self.settings.value(
+            "pasta_saida",
+            str(
+                Path.home()
+                / "Documentos"
+                / "EraserID"
+            ),
+        )
+
+        self.pasta_saida = Path(
+            pasta_salva
         )
 
         self.pasta_saida.mkdir(
@@ -207,6 +221,11 @@ class MainWindow(QWidget):
             return
 
         self.pasta_saida = Path(pasta)
+
+        self.settings.setValue(
+            "pasta_saida",
+            str(self.pasta_saida),
+        )
 
         self.lbl_saida.setText(
             str(self.pasta_saida)
