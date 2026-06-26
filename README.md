@@ -61,14 +61,30 @@ CPF [CPF_001]
 Email [EMAIL_001]
 ```
 
-## Instalação
+## Ambiente de Desenvolvimento
+
+O projeto utiliza ambiente virtual Python (.venv). O diretório `.venv` não deve ser versionado.
+
+Caso o Python do sistema seja atualizado (ex.: 3.12 → 3.14), a virtualenv deve ser recriada:
 
 ```bash
-python -m venv .venv
+rm -rf .venv
+python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
 
-pip install -r requirements.txt
+## Executando o projeto
 
+```bash
+./run.sh
+```
+
+Ou manualmente:
+
+```bash
+source .venv/bin/activate
 python main.py
 ```
 

@@ -3,9 +3,11 @@ from pathlib import Path
 
 
 def resource_path(relative_path):
-    if getattr(sys, "frozen", False):
-        base_path = Path(sys._MEIPASS)
-    else:
-        base_path = Path(__file__).parent
+    base = Path(__file__).resolve().parent
 
-    return str(base_path / relative_path)
+    if getattr(sys, "frozen", False):
+        base = Path(sys._MEIPASS)
+    elif "flatpak" in sys.prefix.lower():
+        base = Path(sys.prefix) / "share" / "eraserid"
+
+    return str(base / relative_path)
