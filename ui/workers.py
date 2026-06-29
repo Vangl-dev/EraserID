@@ -82,13 +82,13 @@ class WorkerPasta(QThread):
                 ".htm",
             }
 
-            arquivos = [
+            arquivos = sorted(
                 f
                 for f in pasta.rglob("*")
                 if f.is_file()
                 and f.suffix.lower()
                 in extensoes
-            ]
+            )
 
             total = len(arquivos)
             processados = 0
