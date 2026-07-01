@@ -114,12 +114,7 @@ class WorkerPasta(QThread):
 
                     processados += 1
 
-                except Exception as e:
-                    print(
-                        f"Erro ao processar "
-                        f"{arquivo}: {e}"
-                    )
-
+                except Exception:
                     erros += 1
 
             self.resultado.emit(
@@ -181,12 +176,7 @@ class WorkerLote(QThread):
 
                     processados += 1
 
-                except Exception as e:
-                    print(
-                        f"Erro ao processar "
-                        f"{arquivo}: {e}"
-                    )
-
+                except Exception:
                     erros += 1
 
             self.resultado.emit(

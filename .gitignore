@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 output/
 teste-instalacao/
+dist/
+build/
+*.spec.bak
+.ruff_cache/

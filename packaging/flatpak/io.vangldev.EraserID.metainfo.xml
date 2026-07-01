@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.vangldev.EraserID</id>
+
+  <name>EraserID</name>
+  <summary>Anonimização documental para IA e RAG</summary>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <developer id="io.vangldev">
+    <name>VanglDev</name>
+  </developer>
+
+  <description>
+    <p>
+      EraserID é uma ferramenta desktop para conversão e anonimização documental,
+      voltada à preparação de arquivos para IA, RAG e compartilhamento seguro.
+    </p>
+    <p>Recursos principais:</p>
+    <ul>
+      <li>Conversão automática para Markdown</li>
+      <li>Anonimização de CPF, CNPJ, e-mail, telefone e processo</li>
+      <li>Processamento individual ou em lote</li>
+      <li>Suporte a PDF, DOCX, ODT, TXT e HTML</li>
+      <li>Interface desktop com tema nativo Qt/KDE</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.vangldev.EraserID.desktop</launchable>
+
+  <url type="homepage">https://github.com/vangldev/EraserID</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/vangldev/EraserID/main/resources/screenshots/main-window.png</image>
+      <caption>Janela principal do EraserID</caption>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="1.0.0" date="2025-07-01">
+      <description>
+        <p>Primeira versão estable.</p>
+      </description>
+    </release>
+  </releases>
+
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </recommends>
+
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+</component>

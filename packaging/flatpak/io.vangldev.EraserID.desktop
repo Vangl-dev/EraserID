@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+
+Name=EraserID
+GenericName=Anonimizador de Documentos
+Comment=Anonimização documental para IA e RAG
+
+Exec=eraserid
+Icon=io.vangldev.EraserID
+
+Terminal=false
+StartupNotify=true
+
+Categories=Office;Utility;
+Keywords=markdown;pdf;anonimização;rag;ia;
