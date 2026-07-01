@@ -1,17 +1,18 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-import sys
-from pathlib import Path
+import os
 
 block_cipher = None
 
+PROJECT_ROOT = os.path.abspath('..')
+
 a = Analysis(
-    ['../main.py'],
-    pathex=[],
+    [os.path.join(PROJECT_ROOT, 'main.py')],
+    pathex=[PROJECT_ROOT],
     binaries=[],
     datas=[
-        ('resources/icon.png', 'resources'),
-        ('resources/icon256.png', 'resources'),
+        (os.path.join(PROJECT_ROOT, 'resources', 'icon.png'), 'resources'),
+        (os.path.join(PROJECT_ROOT, 'resources', 'icon256.png'), 'resources'),
     ],
     hiddenimports=[
         'PySide6.QtCore',
@@ -50,8 +51,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='../resources/icon.png',
-    version='file_version_info.txt',
+    icon=os.path.join(PROJECT_ROOT, 'resources', 'icon.png'),
 )
 
 coll = COLLECT(
