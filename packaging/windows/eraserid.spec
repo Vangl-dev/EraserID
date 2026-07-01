@@ -4,7 +4,9 @@ import os
 
 block_cipher = None
 
-PROJECT_ROOT = os.path.abspath('..')
+PROJECT_ROOT = os.path.dirname(os.path.abspath(os.path.join(os.getcwd(), 'eraserid.spec')))
+PROJECT_ROOT = os.path.join(PROJECT_ROOT, '..', '..')
+PROJECT_ROOT = os.path.abspath(PROJECT_ROOT)
 
 a = Analysis(
     [os.path.join(PROJECT_ROOT, 'main.py')],
