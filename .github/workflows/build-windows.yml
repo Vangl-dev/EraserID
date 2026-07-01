@@ -84,6 +84,7 @@ jobs:
         id: version
         shell: python
         run: |
+          import os
           import re
           with open('app_info.py', 'r') as f:
               content = f.read()
