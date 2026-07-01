@@ -1,12 +1,22 @@
 # -*- mode: python ; coding: utf-8 -*-
 
 import os
+import platform
 
 block_cipher = None
 
-PROJECT_ROOT = os.path.dirname(os.path.abspath(os.path.join(os.getcwd(), 'eraserid.spec')))
-PROJECT_ROOT = os.path.join(PROJECT_ROOT, '..', '..')
-PROJECT_ROOT = os.path.abspath(PROJECT_ROOT)
+# Detecta o diretório do spec e sobe dois níveis para o raiz do projeto
+# Funciona tanto no Linux quanto no Windows
+SPEC_DIR = os.path.dirname(os.path.abspath(os.path.join(os.getcwd(), 'eraserid.spec')))
+PROJECT_ROOT = os.path.abspath(os.path.join(SPEC_DIR, '..', '..'))
+
+# Ícone: usa .ico no Windows, .png no Linux/macOS
+icon_ext = '.ico' if platform.system() == 'Windows' else '.png'
+icon_path = os.path.join(PROJECT_ROOT, 'resources', f'icon{icon_ext}')
+
+# Se não existir .ico, usa .png (PyInstaller converte automaticamente no Windows)
+if not os.path.exists(icon_path):
+    icon_path = os.path.join(PROJECT_ROOT, 'resources', 'icon.png')
 
 a = Analysis(
     [os.path.join(PROJECT_ROOT, 'main.py')],
@@ -53,7 +63,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=os.path.join(PROJECT_ROOT, 'resources', 'icon.png'),
+    icon=icon_path,
 )
 
 coll = COLLECT(

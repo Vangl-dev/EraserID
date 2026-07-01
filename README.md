@@ -54,6 +54,8 @@ cd packaging/linux
 
 O executável está disponível na página de Releases do GitHub.
 
+Ou baixe o artefato mais recente na aba [Actions](https://github.com/Vangl-dev/EraserID/actions) do repositório.
+
 ### Flatpak
 
 Em preparação.
@@ -97,6 +99,40 @@ EraserID/
 - markitdown
 - PyYAML
 - beautifulsoup4
+
+## Build Automático
+
+O EraserID utiliza GitHub Actions para gerar executáveis Windows automaticamente.
+
+### Como baixar o executável
+
+1. Acesse a aba [Actions](https://github.com/Vangl-dev/EraserID/actions) do repositório
+2. Clique no build mais recente da workflow "Build Windows"
+3. Na seção "Artifacts", baixe o arquivo `EraserID-Windows-<versão>.zip`
+4. Extraia e execute `EraserID.exe`
+
+### Trigger automático
+
+Os builds são executados automaticamente em:
+- Push para `master` ou `main`
+- Pull requests para `master` ou `main`
+- Build manual via `workflow_dispatch`
+
+### Estrutura do pipeline
+
+```
+.github/workflows/
+└── build-windows.yml    # Build Windows via PyInstaller
+```
+
+### Reutilização
+
+O pipeline é reutilizável para outros apps da suíte VanglDev (LexProof, Cantai, LexSentinel). Para reutilizar:
+
+1. Copie `.github/workflows/build-windows.yml`
+2. Crie `app_info.py` com `APP_NAME` e `APP_VERSION`
+3. Crie `packaging/windows/<app>.spec`
+4. O pipeline detecta automaticamente o nome e versão do app
 
 ## Contribuindo
 

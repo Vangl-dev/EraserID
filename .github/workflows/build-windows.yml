@@ -1,0 +1,153 @@
+# =============================================================================
+# VanglDev — Build Pipeline para PySide6 Desktop Apps
+# =============================================================================
+#
+# Pipeline reutilizável para build de aplicativos Python + PySide6.
+# Utilizado por: EraserID, LexProof, Cantai, LexSentinel
+#
+# Gera executáveis Windows via PyInstaller usando runners oficiais do GitHub.
+# Nenhuma VM ou cross-compilation é utilizada.
+#
+# Uso:
+#   - Trigger automático em push e pull request
+#   - Trigger manual via workflow_dispatch
+#   - Upload de artefatos para download direto
+#   - Preparado para futura publicação em GitHub Releases
+#
+# Estrutura esperada:
+#   <repo>/
+#   ├── main.py
+#   ├── app_info.py          # APP_NAME, APP_VERSION
+#   ├── requirements.txt
+#   └── packaging/
+#       └── windows/
+#           └── <app>.spec   # PyInstaller spec
+#
+# =============================================================================
+
+name: Build Windows
+
+on:
+  push:
+    branches: [master, main]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - '.gitignore'
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+# Cancelar builds anteriores na mesma branch
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+# Permissões mínimas
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Windows x64
+    runs-on: windows-latest
+
+    steps:
+      # -----------------------------------------------------------------------
+      # 1. Checkout do repositório
+      # -----------------------------------------------------------------------
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # -----------------------------------------------------------------------
+      # 2. Configuração do Python
+      # -----------------------------------------------------------------------
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      # -----------------------------------------------------------------------
+      # 3. Instalação de dependências
+      # -----------------------------------------------------------------------
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      # -----------------------------------------------------------------------
+      # 4. Extração de versão do app_info.py
+      # -----------------------------------------------------------------------
+      - name: Read app version
+        id: version
+        shell: python
+        run: |
+          import re
+          with open('app_info.py', 'r') as f:
+              content = f.read()
+          version = re.search(r'APP_VERSION\s*=\s*["\']([^"\']+)["\']', content)
+          name = re.search(r'APP_NAME\s*=\s*["\']([^"\']+)["\']', content)
+          if version and name:
+              print(f"version={version.group(1)}")
+              print(f"name={name.group(1)}")
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+                  f.write(f"version={version.group(1)}\n")
+                  f.write(f"name={name.group(1)}\n")
+          else:
+              raise ValueError("Could not parse version from app_info.py")
+
+      # -----------------------------------------------------------------------
+      # 5. Build com PyInstaller
+      # -----------------------------------------------------------------------
+      - name: Build with PyInstaller
+        shell: bash
+        run: |
+          cd packaging/windows
+          pyinstaller eraserid.spec --clean --noconfirm
+
+      # -----------------------------------------------------------------------
+      # 6. Compactar artefato
+      # -----------------------------------------------------------------------
+      - name: Package artifact
+        shell: bash
+        run: |
+          cd packaging/windows/dist
+          7z a "../../${{ steps.version.outputs.name }}-Windows.zip" "${{ steps.version.outputs.name }}/"
+
+      # -----------------------------------------------------------------------
+      # 7. Upload do artefato
+      # -----------------------------------------------------------------------
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.name }}-Windows-${{ steps.version.outputs.version }}
+          path: packaging/${{ steps.version.outputs.name }}-Windows.zip
+          retention-days: 30
+          compression-level: 6
+
+  # ===========================================================================
+  # Preparação para GitHub Releases (não publica automaticamente)
+  # ===========================================================================
+  # Para ativar, descomente o bloco abaixo e crie uma tag vX.Y.Z
+  #
+  # release:
+  #   name: Create Release
+  #   needs: build-windows
+  #   runs-on: ubuntu-latest
+  #   if: startsWith(github.ref, 'refs/tags/v')
+  #   permissions:
+  #     contents: write
+  #   steps:
+  #     - name: Download artifact
+  #       uses: actions/download-artifact@v4
+  #       with:
+  #         path: artifacts
+  #
+  #     - name: Create Release
+  #       uses: softprops/action-gh-release@v2
+  #       with:
+  #         files: artifacts/**/*.zip
+  #         draft: true
+  #         generate_release_notes: true
