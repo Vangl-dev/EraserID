@@ -21,7 +21,7 @@ class CardWidget(QFrame):
                 border: 1px solid {Colors.SurfaceBorder.name()};
             }}
         """)
-        
+
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(CARD_PADDING, CARD_PADDING, CARD_PADDING, CARD_PADDING)
         self.layout.setSpacing(SPACING_M)
@@ -40,7 +40,7 @@ class PrimaryButton(QPushButton):
         super().__init__(text, parent)
         self.setMinimumHeight(BUTTON_HEIGHT)
         self.setCursor(Qt.PointingHandCursor)
-        
+
         style = f"""
             QPushButton {{
                 background-color: {Colors.Primary.name()};
@@ -59,12 +59,12 @@ class PrimaryButton(QPushButton):
             }}
         """
         self.setStyleSheet(style)
-        
+
         if icon_name:
             icon = QIcon.fromTheme(icon_name)
             if icon.isNull():
                 icon = self.style().standardIcon(getattr(self.style(), f"SP_{icon_name}", 0))
-            
+
             if not icon.isNull():
                 self.setIcon(icon)
 
@@ -73,7 +73,7 @@ class SecondaryButton(QPushButton):
         super().__init__(text, parent)
         self.setMinimumHeight(BUTTON_HEIGHT)
         self.setCursor(Qt.PointingHandCursor)
-        
+
         style = f"""
             QPushButton {{
                 background-color: transparent;
@@ -89,7 +89,7 @@ class SecondaryButton(QPushButton):
             }}
         """
         self.setStyleSheet(style)
-        
+
         if icon_name:
             icon = QIcon.fromTheme(icon_name)
             if icon.isNull():
@@ -120,29 +120,29 @@ class StatusBarWidget(QWidget):
                 border-radius: 2px;
             }}
         """)
-        
+
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 0, 16, 0)
         layout.setSpacing(16)
-        
+
         self.status_label = QLabel("✔ Pronto")
         self.status_label.setFont(get_font(9))
         self.status_label.setStyleSheet(f"color: {Colors.TextSecondary.name()}; border: none;")
-        
+
         self.progress_bar = QProgressBar()
         self.progress_bar.setFixedWidth(150)
         self.progress_bar.setTextVisible(False)
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
         self.progress_bar.setVisible(False)
-        
+
         import sys
         from app_info import APP_VERSION
         self.info_label = QLabel(f"v{APP_VERSION} | Qt 6 | Python {sys.version.split()[0]}")
         self.info_label.setAlignment(Qt.AlignRight)
         self.info_label.setFont(get_font(9))
         self.info_label.setStyleSheet(f"color: {Colors.TextMuted.name()}; border: none;")
-        
+
         layout.addWidget(self.status_label, 1, Qt.AlignLeft)
         layout.addWidget(self.progress_bar, 0, Qt.AlignCenter)
         layout.addWidget(self.info_label, 1, Qt.AlignRight)
@@ -151,7 +151,7 @@ class StatusBarWidget(QWidget):
         color = Colors.Error.name() if is_error else Colors.TextSecondary.name()
         self.status_label.setStyleSheet(f"color: {color}; border: none;")
         self.status_label.setText(text)
-        
+
     def set_progress(self, value, visible=True):
         self.progress_bar.setValue(value)
         self.progress_bar.setVisible(visible)
@@ -167,10 +167,10 @@ class StatsWidget(CardWidget):
             ("yaml", "YAML"),
             ("tempo", "Tempo"),
         ]
-        
+
         grid = QGridLayout()
         grid.setSpacing(12)
-        
+
         for i, (key, text) in enumerate(labels):
             lbl = QLabel(text)
             lbl.setStyleSheet(f"color: {Colors.TextSecondary.name()}; border: none;")
@@ -181,7 +181,7 @@ class StatsWidget(CardWidget):
             grid.addWidget(lbl, i, 0)
             grid.addWidget(val, i, 1)
             self.stats[key] = val
-            
+
         self.layout.addLayout(grid)
 
     def atualizar(self, processados=0, markdowns=0, anonimizados=0, yaml=0, tempo=0.0):
@@ -189,7 +189,7 @@ class StatsWidget(CardWidget):
         self.stats["markdowns"].setText(str(markdowns))
         self.stats["anonimizados"].setText(str(anonimizados))
         self.stats["yaml"].setText(str(yaml))
-        
+
         if tempo >= 60:
             m = int(tempo // 60)
             s = tempo % 60
@@ -209,7 +209,7 @@ class QueueWidget(CardWidget):
         self.lista = QVBoxLayout()
         self.lista.setSpacing(8)
         self.layout.addLayout(self.lista)
-        
+
         self.placeholder = QLabel("Nenhum arquivo na fila")
         self.placeholder.setAlignment(Qt.AlignCenter)
         self.placeholder.setStyleSheet(f"color: {Colors.TextMuted.name()}; border: none; padding: 16px;")
@@ -219,7 +219,7 @@ class QueueWidget(CardWidget):
     def adicionar(self, nome):
         if self.placeholder.isVisible():
             self.placeholder.setVisible(False)
-        
+
         item = QLabel(f"  {nome}")
         item.setStyleSheet("border: none;")
         item.setFont(get_font(10))
@@ -301,12 +301,12 @@ class AboutDialog(QMessageBox):
 def fade_in(widget, duration=300):
     effect = QGraphicsOpacityEffect(widget)
     widget.setGraphicsEffect(effect)
-    
+
     anim = QPropertyAnimation(effect, b"opacity")
     anim.setDuration(duration)
     anim.setStartValue(0.0)
     anim.setEndValue(1.0)
     anim.setEasingCurve(QEasingCurve.InOutQuad)
     anim.start()
-    
+
     widget._fade_anim = anim

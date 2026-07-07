@@ -1,190 +1,130 @@
 from pathlib import Path
 
-from PySide6.QtCore import (
-    QThread,
-    Signal,
-)
+from PySide6.QtCore import QThread, Signal
 
-from processors.processor import (
-    processar_arquivo,
-)
+from src.services.processing_service import ProcessingService
+from src.core.models.document import DocumentResult
 
 
 class WorkerArquivo(QThread):
-
     resultado = Signal(dict)
     erro = Signal(str)
 
     def __init__(
         self,
-        arquivo,
-        gerar_md,
-        gerar_anon,
-        gerar_yaml,
-        pasta_saida,
+        processing_service: ProcessingService,
+        arquivo: str,
+        config: dict,
     ):
         super().__init__()
-
-        self.arquivo = arquivo
-        self.gerar_md = gerar_md
-        self.gerar_anon = gerar_anon
-        self.gerar_yaml = gerar_yaml
-        self.pasta_saida = pasta_saida
+        self._service = processing_service
+        self._arquivo = arquivo
+        self._config = config
 
     def run(self):
         try:
-            resultado = processar_arquivo(
-                self.arquivo,
-                gerar_md=self.gerar_md,
-                gerar_anon=self.gerar_anon,
-                gerar_yaml=self.gerar_yaml,
-                pasta_saida=self.pasta_saida,
+            file_path = Path(self._arquivo)
+            resultado = self._service.process_file(
+                file_path,
+                self._config.get("workflow", "conversion"),
+                self._config,
             )
-
-            self.resultado.emit(resultado)
-
+            self.resultado.emit(self._to_dict(resultado))
         except Exception as e:
             self.erro.emit(str(e))
 
+    def _to_dict(self, doc: DocumentResult) -> dict:
+        result = {}
+        if self._config.get("export_markdown", True):
+            result["markdown"] = str(doc.original_path)
+        if self._config.get("export_anonymized", True) and doc.anonymized:
+            result["anon"] = str(doc.original_path)
+        if self._config.get("export_yaml", True) and doc.mapping:
+            result["yaml"] = str(doc.original_path)
+        return result
+
 
 class WorkerPasta(QThread):
-
     progresso = Signal(int, int, str)
     resultado = Signal(dict)
     erro = Signal(str)
 
     def __init__(
         self,
-        pasta,
-        gerar_md,
-        gerar_anon,
-        gerar_yaml,
-        pasta_saida,
+        processing_service: ProcessingService,
+        pasta: str,
+        config: dict,
     ):
         super().__init__()
-
-        self.pasta = pasta
-        self.gerar_md = gerar_md
-        self.gerar_anon = gerar_anon
-        self.gerar_yaml = gerar_yaml
-        self.pasta_saida = pasta_saida
+        self._service = processing_service
+        self._pasta = pasta
+        self._config = config
 
     def run(self):
         try:
-            pasta = Path(self.pasta)
-
-            extensoes = {
-                ".pdf",
-                ".docx",
-                ".odt",
-                ".txt",
-                ".html",
-                ".htm",
-            }
-
+            pasta = Path(self._pasta)
+            extensoes = {".pdf", ".docx", ".odt", ".txt", ".html", ".htm"}
             arquivos = sorted(
                 f
                 for f in pasta.rglob("*")
-                if f.is_file()
-                and f.suffix.lower()
-                in extensoes
+                if f.is_file() and f.suffix.lower() in extensoes
             )
 
             total = len(arquivos)
             processados = 0
             erros = 0
 
-            for i, arquivo in enumerate(
-                arquivos, 1
-            ):
-                self.progresso.emit(
-                    i,
-                    total,
-                    arquivo.name,
-                )
-
+            for i, arquivo in enumerate(arquivos, 1):
+                self.progresso.emit(i, total, arquivo.name)
                 try:
-                    processar_arquivo(
-                        str(arquivo),
-                        gerar_md=self.gerar_md,
-                        gerar_anon=self.gerar_anon,
-                        gerar_yaml=self.gerar_yaml,
-                        pasta_saida=self.pasta_saida,
+                    self._service.process_file(
+                        arquivo,
+                        self._config.get("workflow", "conversion"),
+                        self._config,
                     )
-
                     processados += 1
-
                 except Exception:
                     erros += 1
 
-            self.resultado.emit(
-                {
-                    "processados": processados,
-                    "erros": erros,
-                }
-            )
-
+            self.resultado.emit({"processados": processados, "erros": erros})
         except Exception as e:
             self.erro.emit(str(e))
 
 
 class WorkerLote(QThread):
-
     progresso = Signal(int, int, str)
     resultado = Signal(dict)
     erro = Signal(str)
 
     def __init__(
         self,
-        arquivos,
-        gerar_md,
-        gerar_anon,
-        gerar_yaml,
-        pasta_saida,
+        processing_service: ProcessingService,
+        arquivos: list[str],
+        config: dict,
     ):
         super().__init__()
-
-        self.arquivos = arquivos
-        self.gerar_md = gerar_md
-        self.gerar_anon = gerar_anon
-        self.gerar_yaml = gerar_yaml
-        self.pasta_saida = pasta_saida
+        self._service = processing_service
+        self._arquivos = arquivos
+        self._config = config
 
     def run(self):
         try:
-            total = len(self.arquivos)
+            total = len(self._arquivos)
             processados = 0
             erros = 0
 
-            for i, arquivo in enumerate(
-                self.arquivos, 1
-            ):
-                self.progresso.emit(
-                    i,
-                    total,
-                    Path(arquivo).name,
-                )
-
+            for i, arquivo in enumerate(self._arquivos, 1):
+                self.progresso.emit(i, total, Path(arquivo).name)
                 try:
-                    processar_arquivo(
-                        arquivo,
-                        gerar_md=self.gerar_md,
-                        gerar_anon=self.gerar_anon,
-                        gerar_yaml=self.gerar_yaml,
-                        pasta_saida=self.pasta_saida,
+                    self._service.process_file(
+                        Path(arquivo),
+                        self._config.get("workflow", "conversion"),
+                        self._config,
                     )
-
                     processados += 1
-
                 except Exception:
                     erros += 1
 
-            self.resultado.emit(
-                {
-                    "processados": processados,
-                    "erros": erros,
-                }
-            )
-
+            self.resultado.emit({"processados": processados, "erros": erros})
         except Exception as e:
             self.erro.emit(str(e))

@@ -32,14 +32,14 @@ class Colors:
     Surface = QColor(42, 42, 42)
     SurfaceHover = QColor(50, 50, 50)
     SurfaceBorder = QColor(55, 55, 55)
-    
+
     Primary = QColor(59, 130, 246) # Blue
     PrimaryHover = QColor(37, 99, 235)
     PrimaryBorder = QColor(47, 109, 225)
-    
+
     TextPrimary = QColor(255, 255, 255)
     TextSecondary = QColor(160, 160, 160)
     TextMuted = QColor(120, 120, 120)
-    
+
     Success = QColor(34, 197, 94)
     Error = QColor(239, 68, 68)

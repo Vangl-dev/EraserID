@@ -1,0 +1,18 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+
+Name=EraserID
+GenericName=Anonimizador de Documentos
+Comment=Anonimização documental para IA e RAG
+
+Exec=bash /home/vanessa/Projetos/EraserID/run.sh
+Path=/home/vanessa/Projetos/EraserID
+
+Icon=/home/vanessa/Projetos/EraserID/resources/icon256.png
+
+Terminal=false
+StartupNotify=true
+
+Categories=Office;Utility;
+Keywords=markdown;pdf;anonimização;rag;ia;

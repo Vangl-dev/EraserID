@@ -5,36 +5,24 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
-## [1.0.0-rc1] - 2025-07-01
+## [1.2.0-rc1] - 2026-07-07
 
-Primeira versão candidata à publicação.
+Sprint 5 — Consolidação da Nova Arquitetura.
 
-### Funcionalidades
+### Arquitetura
 
-- Conversão de PDF, DOCX, ODT, TXT e HTML para Markdown
-- Anonimização de CPF, CNPJ, e-mail, telefone e processo CNJ
-- Geração de YAML com mapeamento das substituições
-- Processamento individual, em lote e por pasta
-- Interface desktop com PySide6 e tema nativo Qt/KDE
-- Drag & Drop para arrastar arquivos e pastas
-- Cópia de Markdown e Markdown anonimizado para área de transferência
-- Abertura direta da pasta de saída
-- Barra de status com progresso e informações do sistema
-- Painel lateral com estatísticas, fila de processamento e detalhes
-- Persistência de configurações (opções e pasta de saída)
-- Janela Sobre com informações do aplicativo
-- Design system reutilizável com componentes padronizados
+- Workers migrados para usar ProcessingService exclusivamente
+- Removida dependência de módulos legados (processors/, converters/, anonymizer/, exporters/)
+- Adicionado DocumentValidator para detecção de documentos vazios/sem texto
+- Pipeline Engine validado como único caminho de processamento
 
-### Empacotamento
+### Conectores
 
-- Estrutura de packaging para Windows (PyInstaller)
-- Estrutura de packaging para Flatpak
-- Atalho .desktop para Linux
-- Scripts de instalação e desinstalação
-- Constantes de versão centralizadas em app_info.py
+- Framework de connectors pronto para novas integrações
+- Infrastructure para MinerU, OCR, NER preparada
 
-### Documentação
+### Testes
 
-- README completo com instalação, estrutura e contribuição
-- CHANGELOG seguindo Keep a Changelog
-- Metainfo AppStream para Flatpak
+- 72 testes unitários (100% passando)
+- Cobertura: 68%
+- Novos testes: document_validator
