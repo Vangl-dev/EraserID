@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame,
     QGraphicsOpacityEffect, QMessageBox, QTextEdit, QProgressBar,
+    QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
 )
 from PySide6.QtCore import Qt, QPropertyAnimation, QEasingCurve
 from PySide6.QtGui import QIcon
@@ -308,9 +309,6 @@ class DetailsWidget(CardWidget):
 class ResultsTableWidget(CardWidget):
     def __init__(self):
         super().__init__(title="Resultados da Conversão")
-        from PySide6.QtWidgets import (
-            QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView
-        )
         from PySide6.QtGui import QColor
 
         self.table = QTableWidget()
@@ -354,7 +352,6 @@ class ResultsTableWidget(CardWidget):
 
     def adicionar_resultado(self, nome, status, tempo, observacoes=""):
         from PySide6.QtCore import Qt
-        from PySide6.QtGui import QColor
 
         row = self.table.rowCount()
         self.table.insertRow(row)
