@@ -14,8 +14,7 @@ from PySide6.QtWidgets import (
 from resources import resource_path
 from ui.widgets.components import (
     CardWidget, PrimaryButton, SecondaryButton, StatusBarWidget,
-    AboutDialog, fade_in, StatsWidget, QueueWidget, DetailsWidget,
-    ResultsTableWidget,
+    AboutDialog, fade_in, StatsWidget, ResultsTableWidget,
 )
 from ui.widgets.drop_area import DropArea
 from ui.design_system.typography import get_font
@@ -52,7 +51,6 @@ class MainWindow(QWidget):
         self._ultimo_resultado = None
         self._inicio_tempo = 0
         self._stats = {}
-        self._queue_indices = {}
 
         self._build_ui()
         self._restaurar_configuracoes()
@@ -287,13 +285,7 @@ class MainWindow(QWidget):
         self._stats = {}
         self._inicio_tempo = time.time()
         self.stats_widget.limpar()
-        self.queue_widget.limpar()
         self.results_table.limpar()
-        self._queue_indices = {}
-
-        for nome in nomes:
-            idx = self.queue_widget.adicionar(nome)
-            self._queue_indices[nome] = idx
 
     def _iniciar_worker_arquivo(self, arquivo):
         from ui.workers import WorkerArquivo
@@ -379,9 +371,6 @@ class MainWindow(QWidget):
         progress = int((atual / total) * 100)
         self.status_bar.set_progress(progress, True)
 
-        if nome in self._queue_indices:
-            self.queue_widget.processando(self._queue_indices[nome])
-
         elapsed = time.time() - self._inicio_tempo
         self.stats_widget.atualizar(processados=atual - 1, tempo=elapsed)
 
@@ -393,7 +382,7 @@ class MainWindow(QWidget):
         anon = 1 if "anon" in resultado else 0
         yaml = 1 if "yaml" in resultado else 0
 
-        nome = list(self._queue_indices.keys())[0]
+        nome = Path(self._ultimo_resultado.get("markdown", "")).stem if self._ultimo_resultado.get("markdown") else "documento"
         tempo_str = f"{elapsed:.1f}s" if elapsed < 60 else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
 
         observacoes = []
@@ -418,7 +407,6 @@ class MainWindow(QWidget):
             yaml=yaml,
             tempo=elapsed,
         )
-        self.queue_widget.concluir(0)
 
         self.status_bar.set_status("✔ Processamento concluído", False)
         self.status_bar.set_progress(100, True)
@@ -433,23 +421,20 @@ class MainWindow(QWidget):
 
         tempo_str = f"{elapsed:.1f}s" if elapsed < 60 else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
 
-        for i, item in enumerate(self.queue_widget.items):
-            nome = item["nome"]
-            if item["label"].text().startswith("  ⏳"):
-                self.queue_widget.erro(i)
-                self.results_table.adicionar_resultado(
-                    nome,
-                    "✖ Erro",
-                    "-",
-                    "Falha no processamento"
-                )
-            else:
-                self.results_table.adicionar_resultado(
-                    nome,
-                    "✔ Concluído",
-                    tempo_str,
-                    ""
-                )
+        if erros > 0:
+            self.results_table.adicionar_resultado(
+                "Lote",
+                f"✔ {processados} OK, ✖ {erros} erros",
+                tempo_str,
+                ""
+            )
+        else:
+            self.results_table.adicionar_resultado(
+                "Lote",
+                "✔ Concluído",
+                tempo_str,
+                f"{processados} arquivos processados"
+            )
 
         self.stats_widget.atualizar(
             processados=processados,
