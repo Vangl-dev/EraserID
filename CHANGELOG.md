@@ -5,6 +5,51 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.0.0] - 2026-07-09
+
+Release estable da versão 1.0 do EraserID.
+
+### Funcionalidades
+
+- Conversão automática para Markdown
+- Anonimização híbrida (Regex + spaCy NER)
+- Detecção de: CPF, CNPJ, RG, OAB, Email, Telefone, Processo, Placas
+- Detecção de: Nomes de pessoas, Empresas, Endereços (via spaCy)
+- Processamento individual ou em lote
+- Drag & Drop nativo
+- Cópia direta para área de transferência
+- Exportação: Markdown original, Markdown anonimizado, YAML
+- Interface desktop com tema nativo Qt/KDE
+- Persistência de configurações
+- Funcionamento 100% offline
+
+### Anonimização Híbrida
+
+- Regex para dados estruturados (CPF, CNPJ, Email, etc.)
+- spaCy NER para entidades textuais (Pessoas, Empresas, Locais)
+- Sistema de exclusão para falsos positivos
+- Estatísticas detalhadas de anonimização
+
+### Correções
+
+- Bug crítico: QTableWidgetItem import ausente
+- Bug crítico: Configuração de exportação incompatível
+- Bug crítico: Markdown anonimizado não era exportado
+
+### Testes
+
+- 105 testes unitários (100% passando)
+- 5 testes de integração para exportação
+- Cobertura: 72%
+
+### Limitações Documentadas
+
+- PDFs baseados em imagem exigem OCR
+- PDFs com múltiplas colunas podem gerar Markdown desorganizado
+- Documentos muito diagramados podem exigir motores especializados
+
+---
+
 ## [1.0.0-rc2] - 2026-07-09
 
 Sprint RC-1 — Auditoria Final da Release Candidate.

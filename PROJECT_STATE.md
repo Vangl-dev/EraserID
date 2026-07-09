@@ -5,45 +5,40 @@
 | Campo | Valor |
 |-------|-------|
 | **Projeto** | EraserID |
-| **Versão** | 1.0.0-rc2 |
-| **Status** | Release Candidate Estável |
+| **Versão** | 1.0.0 |
+| **Status** | Release Estável |
 | **Data Início** | 2025-01-01 |
 | **Última Atualização** | 2026-07-09 |
 | **Responsável** | VanglDev |
 
 ## Contexto Atual
 
-EraserID é uma plataforma de processamento documental desktop. Fase 1 (migração arquitetural) concluída. Fase 2 (plataforma de processamento) iniciada.
+EraserID é uma ferramenta desktop para conversão e anonimização documental. Versão 1.0.0 estabilizada com anonimização híbrida (Regex + spaCy).
 
-### Fase 1 — Concluída
-- [x] Migração para Clean Architecture
-- [x] Workers migrados para ProcessingService
-- [x] DocumentValidator implementado
-- [x] Framework de Connectors pronto
-- [x] 72 testes, 68% cobertura
+### v1.0.0 — Concluída
+- [x] Conversão para Markdown
+- [x] Anonimização híbrida (Regex + spaCy NER)
+- [x] Detecção de 12+ tipos de entidade
+- [x] Exportação: Markdown, Markdown anonimizado, YAML
+- [x] Interface profissional com drag & drop
+- [x] 105 testes (100% passando)
+- [x] Documentação de limitações
 
-### Fase 2 — Em Andamento
+### v1.1.0 — Planejada
 
-#### Sprint 6 — MinerU Online
-- [ ] Connector MinerU Online (remoto)
-- [ ] Confirmação antes do envio
-- [ ] Validação da arquitetura
+#### Múltiplos Motores de Conversão
+- [ ] Arquitetura para múltiplos motores
+- [ ] OCR opcional (Tesseract)
+- [ ] Fallback automático
 
-#### Sprint 7 — Processamento Inteligente de PDFs
-- [ ] Divisão automática de documentos grandes
-- [ ] Recomposição de Markdown
-- [ ] Barra de progresso e filas
-- [ ] Tratamento de erros
-- [ ] Identificação de PDFs sem texto
+#### Melhorias na Anonimização
+- [ ] Perfis de anonimização (Jurídico, Médico, etc.)
+- [ ] Redução de falsos positivos
+- [ ] Classificação de qualidade avançada
 
-#### Sprint 8 — NER Jurídico
-- [ ] Named Entity Recognition
-- [ ] spaCy / GLiNER
-- [ ] Regras para documentos brasileiros
-
-#### Sprint 9 — Expansão do Ecossistema
-- [ ] Novos connectors
-- [ ] Documentação de extensão
+#### Funcionalidades Adicionais
+- [ ] Histórico de processamento
+- [ ] Integração MinerU (se viável)
 
 ### O que está bloqueado
 - Nenhum bloqueio identificado
@@ -64,29 +59,53 @@ UI (MVVM) → Services → Resolver → Connectors → Core
 
 | Camada | Componente | Responsabilidade |
 |--------|-----------|-----------------|
-| Core | interfaces/ | Protocols (Connector, Exporter, Workflow, PipelineStep) |
-| Core | models/ | DocumentResult, AnonymizationMapping |
+| Core | interfaces/ | Protocols (Connector, Exporter, Workflow) |
+| Core | models/ | DocumentResult, ConversionMetrics |
 | Core | capabilities.py | Capability Flag enum |
-| Core | document_validator.py | Validação de documentos |
-| Connectors | local/ | PyMuPDF, MarkItDown, Regex |
-| Connectors | remote/ | MinerU Online (Sprint 6) |
-| Exporters | exporters/ | Markdown, YAML |
-| Workflows | workflows/ | Conversion, Anonymization, OCR |
+| Core | document_validator.py | Validação + Classificação |
+| Connectors | local/ | PyMuPDF, MarkItDown, Regex, spaCy |
+| Exporters | exporters/ | Markdown, AnonymizedMarkdown, YAML |
+| Workflows | workflows/ | Conversion, Anonymization |
 | Registries | registries/ | Catálogos puros |
 | Resolver | resolver/ | CapabilityResolver |
-| Policies | policies/ | LocalPreference, RemoteProhibition, ConfirmationRequired |
+| Policies | policies/ | LocalPreference, RemoteProhibition |
 | Services | services/ | PipelineEngine, ProcessingService, EventBus |
-| Config | config/ | Settings |
 
 ## Métricas
 
 | Métrica | Valor | Meta |
 |---------|-------|------|
-| Cobertura de Testes | 68% | 80% |
-| Testes Unitários | 72 | - |
-| Testes Passando | 72/72 | 100% |
-| Lint Errors | 0 | 0 |
-| Fases Concluídas | 1/2 | - |
+| Testes Unitários | 105 | - |
+| Testes Integração | 5 | - |
+| Testes Passando | 110/110 | 100% |
+| Cobertura de Testes | 72% | 80% |
+| Entidades Detectadas | 12+ | - |
+
+## Funcionalidades Entregues
+
+| Funcionalidade | Status |
+|----------------|--------|
+| Conversão para Markdown | ✅ |
+| Anonimização Regex (CPF, CNPJ, etc.) | ✅ |
+| Anonimização spaCy (Nomes, Empresas, Locais) | ✅ |
+| Exportação Markdown original | ✅ |
+| Exportação Markdown anonimizado | ✅ |
+| Exportação YAML | ✅ |
+| Drag & Drop | ✅ |
+| Processamento em lote | ✅ |
+| Persistência de configurações | ✅ |
+| Mensagens de erro amigáveis | ✅ |
+| Classificação de qualidade | ✅ |
+| Métricas de conversão | ✅ |
+
+## Limitações Conhecidas
+
+Ver `docs/LIMITACOES.md` para lista completa.
+
+Resumo:
+- PDFs baseados em imagem exigem OCR
+- Múltiplas colunas podem gerar Markdown desorganizado
+- Documentos muito diagramados podem exigir motores especializados
 
 ## Lições Aprendidas
 
@@ -96,8 +115,9 @@ UI (MVVM) → Services → Resolver → Connectors → Core
 - LIL-004: MVVM é natural no PySide6 (signals/slots)
 - LIL-005: Capabilities desacoplam workflows de implementações
 - LIL-006: Policies permitem configuração sem modificar código
-- LIL-007: Connector Framework deve ser validado com caso real (MinerU)
+- LIL-007: spaCy complementa Regex para entidades textuais
+- LIL-008: Configuração de exportação deve ser validada na pipeline
 
 ---
 
-**Última atualização:** 2026-07-07 por MiMoCode
+**Última atualização:** 2026-07-09

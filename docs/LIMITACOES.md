@@ -1,0 +1,202 @@
+# Limitações Conhecidas — EraserID v1.0.0
+
+**Data:** 2026-07-09
+**Versão:** 1.0.0
+**Status:** Documentação oficial
+
+---
+
+## Visão Geral
+
+O EraserID é uma ferramenta de conversão e anonimização documental. Esta documentação lista as limitações conhecidas do mecanismo atual de extração de texto.
+
+**Importante:** Estas limitações **não são bugs**. São características inerentes ao mecanismo de extração de texto de PDFs.
+
+---
+
+## 1. PDFs Baseados em Imagem
+
+### Descrição
+
+PDFs criados a partir de digitalizações ou fotografias não possuem camada de texto extraível.
+
+### Exemplos
+
+- Documentos escaneados em scanner
+- Fotografias de documentos
+- PDFs gerados a partir de imagens
+- Documentos antigos digitalizados
+
+### Comportamento Esperado
+
+- Markdown vazio ou muito pequeno
+- Classificação: "Falhou" ou "Insuficiente"
+- Mensagem: "Documento sem texto detectável"
+
+### Solução Necessária
+
+- OCR (Optical Character Recognition)
+- Engines: Tesseract, EasyOCR, PaddleOCR
+
+---
+
+## 2. PDFs com Múltiplas Colunas
+
+### Descrição
+
+Documentos com layout de múltiplas colunas (jornais, revistas, artigos científicos) podem gerar Markdown desorganizado.
+
+### Exemplos
+
+- Artigos acadêmicos
+- Jornais e revistas
+- Documentos com layout editorial
+- Diários Oficiais
+
+### Comportamento Esperado
+
+- Texto extraído em ordem incorreta
+- Colunas misturadas
+- Parágrafos fragmentados
+
+### Solução Necessária
+
+- Parser de layout avançado
+- Detecção de colunas
+- Reconstrução da ordem de leitura
+
+---
+
+## 3. Documentos Extremamente Diagramados
+
+### Descrição
+
+Documentos com layouts complexos e muitos elementos visuais podem perder estrutura na extração.
+
+### Exemplos
+
+- Processos judiciais (JUCESP, TJSP, etc.)
+- Contratos com tabelas complexas
+- Documentos com logs e diagramas
+- Formulários preenchidos
+
+### Comportamento Esperado
+
+- Markdown com texto desorganizado
+- Informações misturadas
+- Estrutura preservada parcialmente
+
+### Solução Necessária
+
+- Parser semântico
+- Detecção automática de seções
+- Preservação de hierarquia
+
+---
+
+## 4. Tabelas Complexas
+
+### Descrição
+
+Tabelas com células mescladas ou layout complexo podem ser convertidas incorretamente.
+
+### Exemplos
+
+- Planilhas embutidas em PDF
+- Tabelas de dados financeiros
+- Formulários com múltiplas colunas
+
+### Comportamento Esperado
+
+- Tabela convertida como texto corrido
+- Células mescladas perdidas
+- Dados misturados
+
+### Solução Necessária
+
+- Parser de tabelas
+- Preservação de estrutura tabular
+
+---
+
+## 5. Caracteres Especiais e Codificação
+
+### Descrição
+
+Alguns PDFs utilizam codificações não padrão ou fontes embutidas de forma não convencional.
+
+### Exemplos
+
+- PDFs com fontes embutidas incompletas
+- Documentos com caracteres especiais
+- PDFs gerados por softwares antigos
+
+### Comportamento Esperado
+
+- Caracteres corrompidos
+- Texto ilegível
+-_encoding errors_
+
+### Solução Necessária
+
+- Detecção automática de codificação
+- Mapeamento de fontes
+
+---
+
+## 6. PDFs Protegidos
+
+### Descrição
+
+PDFs com proteção contra cópia ou extração de texto.
+
+### Exemplos
+
+- eBooks protegidos
+- Documentos corporativos com DRM
+- PDFs com senha
+
+### Comportamento Esperado
+
+- Erro de acesso
+- Markdown vazio
+
+### Solução Necessária
+
+- Remoção de proteção (quando legal)
+- Aviso ao usuário
+
+---
+
+## Resumo das Limitações
+
+| Limitação | Severidade | Solução |
+|-----------|------------|---------|
+| PDFs baseados em imagem | Alta | OCR |
+| Múltiplas colunas | Média | Parser avançado |
+| Layouts complexos | Média | Parser semântico |
+| Tabelas complexas | Baixa | Parser de tabelas |
+| Caracteres especiais | Baixa | Detecção de codificação |
+| PDFs protegidos | Baixa | Remoção de proteção |
+
+---
+
+## Nota Técnica
+
+O PyMuPDF (utilizado pelo EraserID) extrai texto puro dos PDFs, sem preservar:
+
+- Estrutura visual (títulos, recuos)
+- Formatação (negrito, itálico)
+- Layout (colunas, tabelas)
+
+Esta é uma limitação inerente ao formato PDF, que é um formato visual, não estruturado.
+
+Para documentos que exigem preservação completa da estrutura, seriam necessários:
+
+- OCR + Parser avançado
+- IA para reconstrução de layout
+- Engines especializadas (MinerU, etc.)
+
+---
+
+**Última atualização:** 2026-07-09
