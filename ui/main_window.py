@@ -293,9 +293,11 @@ class MainWindow(QWidget):
         self._preparar_processamento([Path(arquivo).name])
         config = {
             "workflow": "conversion",
-            "export_markdown": self.chk_md.isChecked(),
-            "export_anonymized": self.chk_anon.isChecked(),
-            "export_yaml": self.chk_yaml.isChecked(),
+            "exports": {
+                "markdown": self.chk_md.isChecked(),
+                "anonymized": self.chk_anon.isChecked(),
+                "yaml": self.chk_yaml.isChecked(),
+            },
             "output_path": self.pasta_saida,
         }
         self.worker = WorkerArquivo(
@@ -326,9 +328,11 @@ class MainWindow(QWidget):
         self._preparar_processamento(nomes)
         config = {
             "workflow": "conversion",
-            "export_markdown": self.chk_md.isChecked(),
-            "export_anonymized": self.chk_anon.isChecked(),
-            "export_yaml": self.chk_yaml.isChecked(),
+            "exports": {
+                "markdown": self.chk_md.isChecked(),
+                "anonymized": self.chk_anon.isChecked(),
+                "yaml": self.chk_yaml.isChecked(),
+            },
             "output_path": self.pasta_saida,
         }
         self.worker = WorkerPasta(
@@ -348,9 +352,11 @@ class MainWindow(QWidget):
         self._preparar_processamento([Path(a).name for a in arquivos])
         config = {
             "workflow": "conversion",
-            "export_markdown": self.chk_md.isChecked(),
-            "export_anonymized": self.chk_anon.isChecked(),
-            "export_yaml": self.chk_yaml.isChecked(),
+            "exports": {
+                "markdown": self.chk_md.isChecked(),
+                "anonymized": self.chk_anon.isChecked(),
+                "yaml": self.chk_yaml.isChecked(),
+            },
             "output_path": self.pasta_saida,
         }
         self.worker = WorkerLote(

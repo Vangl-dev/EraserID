@@ -35,11 +35,12 @@ class WorkerArquivo(QThread):
 
     def _to_dict(self, doc: DocumentResult) -> dict:
         result = {}
-        if self._config.get("export_markdown", True):
+        exports = self._config.get("exports", {})
+        if exports.get("markdown", True):
             result["markdown"] = str(doc.original_path)
-        if self._config.get("export_anonymized", True) and doc.anonymized:
+        if exports.get("anonymized", True) and doc.anonymized:
             result["anon"] = str(doc.original_path)
-        if self._config.get("export_yaml", True) and doc.mapping:
+        if exports.get("yaml", True) and doc.mapping:
             result["yaml"] = str(doc.original_path)
         return result
 

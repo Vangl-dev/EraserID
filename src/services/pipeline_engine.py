@@ -24,6 +24,12 @@ class PipelineEngine:
         file_path: Path,
         config: dict,
     ) -> DocumentResult:
+        if "exports" not in config:
+            raise ValueError(
+                "Configuração inválida: chave 'exports' não encontrada. "
+                "Use o formato: {'exports': {'markdown': True, ...}}"
+            )
+
         self._events.emit(
             EventType.PIPELINE_STARTED,
             {"workflow": workflow.name, "file": file_path.name},

@@ -1,0 +1,135 @@
+import pytest
+from pathlib import Path
+import shutil
+import tempfile
+
+from ui.app import create_services
+
+
+class TestExportConfiguration:
+    @pytest.fixture
+    def service(self):
+        return create_services()
+
+    @pytest.fixture
+    def temp_dir(self):
+        dir_path = Path(tempfile.mkdtemp())
+        yield dir_path
+        shutil.rmtree(dir_path)
+
+    def test_markdown_export(self, service, temp_dir):
+        """Test that marking 'Markdown original' creates a file."""
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": True},
+            "output_path": temp_dir,
+        }
+
+        result = service.process_file(
+            Path("tests/fixtures/sample.txt"),
+            "conversion",
+            config,
+        )
+
+        files = list(temp_dir.glob("*.md"))
+        assert len(files) == 1
+        assert files[0].name == "sample.md"
+        assert files[0].stat().st_size > 0
+
+    def test_anonymized_export(self, service, temp_dir):
+        """Test that anonymized export creates a file when content is anonymized."""
+        from src.connectors.local.regex_connector import RegexConnector
+
+        regex = RegexConnector()
+        test_content = "CPF: 123.456.789-00, Email: test@test.com"
+        regex_result = regex.process(
+            Path("test.txt"),
+            content=test_content,
+        )
+
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": False, "anonymized": True},
+            "output_path": temp_dir,
+        }
+
+        result = service.process_file(
+            Path("tests/fixtures/sample.txt"),
+            "conversion",
+            config,
+        )
+
+        if result.anonymized:
+            files = list(temp_dir.glob("*_anon.md"))
+            assert len(files) >= 1
+
+    def test_yaml_export(self, service, temp_dir):
+        """Test that YAML export creates a file when mapping exists."""
+        from src.connectors.local.regex_connector import RegexConnector
+
+        regex = RegexConnector()
+        test_content = "CPF: 123.456.789-00, Email: test@test.com"
+        regex_result = regex.process(
+            Path("test.txt"),
+            content=test_content,
+        )
+
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": False, "yaml": True},
+            "output_path": temp_dir,
+        }
+
+        try:
+            result = service.process_file(
+                Path("tests/fixtures/sample.txt"),
+                "conversion",
+                config,
+            )
+            if result.mapping:
+                files = list(temp_dir.glob("*.yml"))
+                assert len(files) >= 1
+        except ValueError as e:
+            if "mapeamento" in str(e):
+                pass  # Expected when no mapping exists
+            else:
+                raise
+
+    def test_partial_combinations(self, service, temp_dir):
+        """Test that partial combinations work correctly."""
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": True, "anonymized": False, "yaml": False},
+            "output_path": temp_dir,
+        }
+
+        result = service.process_file(
+            Path("tests/fixtures/sample.txt"),
+            "conversion",
+            config,
+        )
+
+        md_files = list(temp_dir.glob("*.md"))
+        anon_files = list(temp_dir.glob("*_anon.md"))
+        yml_files = list(temp_dir.glob("*.yml"))
+
+        assert len(md_files) == 1
+        assert len(anon_files) == 0
+        assert len(yml_files) == 0
+
+    def test_invalid_config_raises_error(self, service, temp_dir):
+        """Test that invalid config raises ValueError."""
+        config = {
+            "workflow": "conversion",
+            "export_markdown": True,  # Old format
+            "output_path": temp_dir,
+        }
+
+        with pytest.raises(ValueError) as exc_info:
+            service.process_file(
+                Path("tests/fixtures/sample.txt"),
+                "conversion",
+                config,
+            )
+
+        assert "exports" in str(exc_info.value)
