@@ -9,7 +9,7 @@ from ui.main_window import MainWindow
 from src.connectors.local.pymupdf_connector import PyMuPDFConnector
 from src.connectors.local.markitdown_connector import MarkItDownConnector
 from src.connectors.local.regex_connector import RegexConnector
-from src.exporters.markdown_exporter import MarkdownExporter
+from src.exporters.markdown_exporter import MarkdownExporter, AnonymizedMarkdownExporter
 from src.exporters.yaml_exporter import YAMLExporter
 from src.workflows.conversion import ConversionWorkflow
 from src.workflows.anonymization import AnonymizationWorkflow
@@ -37,6 +37,7 @@ def create_services() -> ProcessingService:
     workflow_registry.register("anonymization", AnonymizationWorkflow)
 
     exporter_registry.register("markdown", MarkdownExporter())
+    exporter_registry.register("anonymized", AnonymizedMarkdownExporter())
     exporter_registry.register("yaml", YAMLExporter())
 
     policy_engine = PolicyEngine()
