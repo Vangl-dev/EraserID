@@ -34,4 +34,4 @@ class TestDocumentValidator:
     def test_suggestions_provided(self, validator):
         result = validator.validate("", "test.txt")
         assert len(result.suggestions) > 0
-        assert any("imagem" in s.lower() for s in result.suggestions)
+        assert any("texto" in s.lower() or "ocr" in s.lower() for s in result.suggestions)

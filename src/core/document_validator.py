@@ -25,10 +25,11 @@ class DocumentValidator:
         if not content or not content.strip():
             return ValidationResult(
                 quality=DocumentQuality.EMPTY,
-                message="Documento vazio ou sem conteúdo extraído",
+                message="Documento sem texto detectável",
                 suggestions=[
+                    "A conversão encontrou pouco ou nenhum texto",
+                    "Este documento pode exigir OCR ou um mecanismo de conversão mais avançado",
                     "Verifique se o arquivo não está corrompido",
-                    "O documento pode ser uma imagem escaneada",
                 ],
             )
 
@@ -37,18 +38,17 @@ class DocumentValidator:
                 quality=DocumentQuality.NO_TEXT,
                 message="Documento com pouco texto extraído",
                 suggestions=[
-                    "O documento pode conter apenas imagens",
-                    "Tente usar OCR para extrair texto",
+                    "A conversão encontrou pouco ou nenhum texto",
+                    "Este documento pode exigir OCR ou um mecanismo de conversão mais avançado",
                 ],
             )
 
         if self._is_image_only(content):
             return ValidationResult(
                 quality=DocumentQuality.IMAGE_ONLY,
-                message="Documento parece conter apenas imagens",
+                message="PDF composto apenas por imagens",
                 suggestions=[
-                    "O conteúdo extraído é muito curto para um documento de texto",
-                    "Considere usar OCR para processar imagens",
+                    "Este documento pode exigir OCR ou um mecanismo de conversão mais avançado",
                 ],
             )
 

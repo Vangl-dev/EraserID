@@ -31,6 +31,9 @@ class ProcessingService:
         validation = self._validator.validate(result.content, str(file_path))
 
         if validation.quality != DocumentQuality.VALID:
+            erro_msg = validation.message
+            if validation.suggestions:
+                erro_msg += ". " + ". ".join(validation.suggestions[:2])
             self._events.emit(
                 EventType.DOCUMENT_FAILED,
                 {
@@ -40,7 +43,7 @@ class ProcessingService:
                 },
                 source="ProcessingService",
             )
-            raise ValueError(validation.message)
+            raise ValueError(erro_msg)
 
         return result
 

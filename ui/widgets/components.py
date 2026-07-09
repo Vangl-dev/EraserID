@@ -305,19 +305,115 @@ class DetailsWidget(CardWidget):
         self.text_edit.clear()
 
 
+class ResultsTableWidget(CardWidget):
+    def __init__(self):
+        super().__init__(title="Resultados da Conversão")
+        from PySide6.QtWidgets import (
+            QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView
+        )
+        from PySide6.QtGui import QColor
+
+        self.table = QTableWidget()
+        self.table.setColumnCount(4)
+        self.table.setHorizontalHeaderLabels(["Arquivo", "Status", "Tempo", "Observações"])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        self.table.setStyleSheet(f"""
+            QTableWidget {{
+                background-color: {Colors.Background.name()};
+                border: 1px solid {Colors.SurfaceBorder.name()};
+                border-radius: {CARD_RADIUS}px;
+                gridline-color: {Colors.SurfaceBorder.name()};
+            }}
+            QTableWidget::item {{
+                padding: 8px;
+                border: none;
+            }}
+            QTableWidget::item:selected {{
+                background-color: {Colors.Primary.name()};
+                color: white;
+            }}
+            QHeaderView::section {{
+                background-color: {Colors.Surface.name()};
+                color: {Colors.TextSecondary.name()};
+                border: none;
+                border-bottom: 1px solid {Colors.SurfaceBorder.name()};
+                padding: 8px;
+                font-weight: bold;
+            }}
+        """)
+        self.table.setMaximumHeight(200)
+        self.layout.addWidget(self.table)
+        self._resultados = []
+
+    def adicionar_resultado(self, nome, status, tempo, observacoes=""):
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QColor
+
+        row = self.table.rowCount()
+        self.table.insertRow(row)
+
+        item_nome = QTableWidgetItem(nome)
+        item_nome.setForeground(Colors.TextPrimary)
+        self.table.setItem(row, 0, item_nome)
+
+        item_status = QTableWidgetItem(status)
+        if "✔" in status:
+            item_status.setForeground(Colors.Success)
+        elif "⚠" in status:
+            item_status.setForeground(QColor(234, 179, 8))
+        elif "✖" in status:
+            item_status.setForeground(Colors.Error)
+        self.table.setItem(row, 1, item_status)
+
+        item_tempo = QTableWidgetItem(tempo)
+        item_tempo.setTextAlignment(Qt.AlignCenter)
+        self.table.setItem(row, 2, item_tempo)
+
+        item_obs = QTableWidgetItem(observacoes)
+        item_obs.setForeground(Colors.TextSecondary)
+        self.table.setItem(row, 3, item_obs)
+
+        self._resultados.append({
+            "nome": nome,
+            "status": status,
+            "tempo": tempo,
+            "observacoes": observacoes,
+        })
+
+    def limpar(self):
+        self.table.setRowCount(0)
+        self._resultados.clear()
+
+    def obter_resultados(self):
+        return self._resultados
+
+
 class AboutDialog(QMessageBox):
     def __init__(self, parent=None):
         super().__init__(parent)
         from app_info import APP_NAME, APP_VERSION, APP_DESCRIPTION, APP_AUTHOR
 
         self.setWindowTitle(f"Sobre o {APP_NAME}")
-        self.setText(
+        about_text = (
             f"<h2>{APP_NAME}</h2>"
             f"<p>{APP_DESCRIPTION}</p>"
             f"<p><b>v{APP_VERSION}</b></p>"
             f"<p>Desenvolvido por {APP_AUTHOR}</p>"
             f"<p>Desenvolvido com Python + Qt</p>"
+            f"<hr>"
+            f"<p style='color: {Colors.TextSecondary.name()}; font-size: 10px;'>"
+            f"O EraserID utiliza diferentes estratégias de extração de texto. "
+            f"Documentos muito diagramados ou digitalizados podem exigir ferramentas especializadas."
+            f"</p>"
         )
+        self.setText(about_text)
         self.setStandardButtons(QMessageBox.Ok)
         self.setStyleSheet(f"""
             QMessageBox {{
@@ -326,7 +422,7 @@ class AboutDialog(QMessageBox):
             }}
             QLabel {{
                 color: {Colors.TextPrimary.name()};
-                min-width: 300px;
+                min-width: 400px;
             }}
             QPushButton {{
                 background-color: {Colors.Primary.name()};

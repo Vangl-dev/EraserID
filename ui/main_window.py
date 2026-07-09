@@ -15,6 +15,7 @@ from resources import resource_path
 from ui.widgets.components import (
     CardWidget, PrimaryButton, SecondaryButton, StatusBarWidget,
     AboutDialog, fade_in, StatsWidget, QueueWidget, DetailsWidget,
+    ResultsTableWidget,
 )
 from ui.widgets.drop_area import DropArea
 from ui.design_system.typography import get_font
@@ -107,9 +108,14 @@ class MainWindow(QWidget):
         root_layout.addWidget(header)
 
         content = QWidget()
-        content_layout = QHBoxLayout(content)
+        content_layout = QVBoxLayout(content)
         content_layout.setContentsMargins(MARGIN_XL, MARGIN_XL, MARGIN_XL, MARGIN_XL)
-        content_layout.setSpacing(MARGIN_XL)
+        content_layout.setSpacing(MARGIN_L)
+
+        top_row = QWidget()
+        top_layout = QHBoxLayout(top_row)
+        top_layout.setContentsMargins(0, 0, 0, 0)
+        top_layout.setSpacing(MARGIN_XL)
 
         left = QWidget()
         left_layout = QVBoxLayout(left)
@@ -120,40 +126,45 @@ class MainWindow(QWidget):
         self.drop_area.arquivos_soltos.connect(self._on_arquivos_soltos)
         left_layout.addWidget(self.drop_area)
 
+        controls_row = QHBoxLayout()
+        controls_row.setSpacing(16)
+
         opt_card = CardWidget(title="Opções de Conversão")
         opt_layout = QVBoxLayout()
-        opt_layout.setSpacing(12)
+        opt_layout.setSpacing(8)
 
-        self.chk_md = QCheckBox("Gerar Markdown original")
+        self.chk_md = QCheckBox("Markdown original")
         self.chk_md.setChecked(True)
-        self.chk_anon = QCheckBox("Gerar Markdown anonimizado")
+        self.chk_anon = QCheckBox("Markdown anonimizado")
         self.chk_anon.setChecked(True)
-        self.chk_yaml = QCheckBox("Gerar YAML")
+        self.chk_yaml = QCheckBox("YAML")
         self.chk_yaml.setChecked(True)
 
         opt_layout.addWidget(self.chk_md)
         opt_layout.addWidget(self.chk_anon)
         opt_layout.addWidget(self.chk_yaml)
         opt_card.layout.addLayout(opt_layout)
-        left_layout.addWidget(opt_card)
+        controls_row.addWidget(opt_card, 1)
 
         folder_card = CardWidget(title="Pasta de Saída")
-        folder_layout = QHBoxLayout()
-        folder_layout.setSpacing(16)
+        folder_layout = QVBoxLayout()
+        folder_layout.setSpacing(8)
 
         self.lbl_saida = QLabel("Documentos/EraserID")
         self.lbl_saida.setWordWrap(True)
         self.lbl_saida.setStyleSheet(
             f"color: {Colors.TextSecondary.name()}; border: none;"
         )
-        folder_layout.addWidget(self.lbl_saida, 1)
+        folder_layout.addWidget(self.lbl_saida)
 
         btn_saida = SecondaryButton("Alterar...", "folder")
         btn_saida.setFixedWidth(120)
         btn_saida.clicked.connect(self.alterar_pasta_saida)
-        folder_layout.addWidget(btn_saida)
+        folder_layout.addWidget(btn_saida, 0, Qt.AlignLeft)
         folder_card.layout.addLayout(folder_layout)
-        left_layout.addWidget(folder_card)
+        controls_row.addWidget(folder_card, 1)
+
+        left_layout.addLayout(controls_row)
 
         btns_layout = QHBoxLayout()
         btns_layout.setSpacing(16)
@@ -168,7 +179,26 @@ class MainWindow(QWidget):
 
         left_layout.addLayout(btns_layout)
 
-        self.results_card = CardWidget(title="Resultados")
+        top_layout.addWidget(left, 3)
+
+        right = QWidget()
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(MARGIN_L)
+
+        self.stats_widget = StatsWidget()
+        right_layout.addWidget(self.stats_widget)
+
+        right_layout.addStretch()
+        top_layout.addWidget(right, 1)
+
+        content_layout.addWidget(top_row, 1)
+
+        self.results_table = ResultsTableWidget()
+        self.results_table.setVisible(False)
+        content_layout.addWidget(self.results_table)
+
+        self.results_card = CardWidget(title="Ações")
         self.results_card.setVisible(False)
 
         res_btns = QHBoxLayout()
@@ -187,27 +217,7 @@ class MainWindow(QWidget):
         res_btns.addWidget(self.btn_copiar_anon)
         res_btns.addWidget(self.btn_abrir_pasta)
         self.results_card.layout.addLayout(res_btns)
-        left_layout.addWidget(self.results_card)
-
-        left_layout.addStretch()
-        content_layout.addWidget(left, 3)
-
-        right = QWidget()
-        right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(MARGIN_L)
-
-        self.stats_widget = StatsWidget()
-        right_layout.addWidget(self.stats_widget)
-
-        self.queue_widget = QueueWidget()
-        right_layout.addWidget(self.queue_widget)
-
-        self.details_widget = DetailsWidget()
-        right_layout.addWidget(self.details_widget)
-
-        right_layout.addStretch()
-        content_layout.addWidget(right, 1)
+        content_layout.addWidget(self.results_card)
 
         root_layout.addWidget(content, 1)
 
@@ -278,7 +288,7 @@ class MainWindow(QWidget):
         self._inicio_tempo = time.time()
         self.stats_widget.limpar()
         self.queue_widget.limpar()
-        self.details_widget.limpar()
+        self.results_table.limpar()
         self._queue_indices = {}
 
         for nome in nomes:
@@ -383,6 +393,24 @@ class MainWindow(QWidget):
         anon = 1 if "anon" in resultado else 0
         yaml = 1 if "yaml" in resultado else 0
 
+        nome = list(self._queue_indices.keys())[0]
+        tempo_str = f"{elapsed:.1f}s" if elapsed < 60 else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
+
+        observacoes = []
+        if md:
+            observacoes.append("Markdown")
+        if anon:
+            observacoes.append("Anonimizado")
+        if yaml:
+            observacoes.append("YAML")
+
+        self.results_table.adicionar_resultado(
+            nome,
+            "✔ Concluído",
+            tempo_str,
+            ", ".join(observacoes) if observacoes else "Nenhum arquivo gerado"
+        )
+
         self.stats_widget.atualizar(
             processados=1,
             markdowns=md,
@@ -391,9 +419,6 @@ class MainWindow(QWidget):
             tempo=elapsed,
         )
         self.queue_widget.concluir(0)
-        self.details_widget.adicionar_log(
-            f"Processado: {list(self._queue_indices.keys())[0]}"
-        )
 
         self.status_bar.set_status("✔ Processamento concluído", False)
         self.status_bar.set_progress(100, True)
@@ -402,55 +427,103 @@ class MainWindow(QWidget):
 
     def _on_resultado_lote(self, resultado):
         elapsed = time.time() - self._inicio_tempo
-        self.stats_widget.atualizar(
-            processados=resultado["processados"], tempo=elapsed
-        )
+
+        processados = resultado.get("processados", 0)
+        erros = resultado.get("erros", 0)
+
+        tempo_str = f"{elapsed:.1f}s" if elapsed < 60 else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
 
         for i, item in enumerate(self.queue_widget.items):
+            nome = item["nome"]
             if item["label"].text().startswith("  ⏳"):
                 self.queue_widget.erro(i)
+                self.results_table.adicionar_resultado(
+                    nome,
+                    "✖ Erro",
+                    "-",
+                    "Falha no processamento"
+                )
+            else:
+                self.results_table.adicionar_resultado(
+                    nome,
+                    "✔ Concluído",
+                    tempo_str,
+                    ""
+                )
 
-        self.status_bar.set_status(
-            f"✔ Concluído: {resultado['processados']} arquivos", False
+        self.stats_widget.atualizar(
+            processados=processados,
+            tempo=elapsed
         )
+
+        if erros > 0:
+            self.status_bar.set_status(
+                f"✔ Concluído: {processados} arquivos, {erros} erros", False
+            )
+        else:
+            self.status_bar.set_status(
+                f"✔ Concluído: {processados} arquivos", False
+            )
         self.status_bar.set_progress(100, True)
         self._mostrar_botoes_resultado()
         fade_in(self.results_card)
 
     def _on_erro(self, mensagem):
-        self.status_bar.set_status("✗ Erro durante processamento", True)
+        mensagem_amigavel = self._traduzir_erro(mensagem)
+        self.status_bar.set_status(f"✗ {mensagem_amigavel}", True)
         self.status_bar.set_progress(0, False)
-        self.details_widget.adicionar_log(f"Erro: {mensagem}")
+
+    def _traduzir_erro(self, mensagem):
+        mapa_erros = {
+            "Documento vazio ou sem conteúdo extraído": "Documento sem texto detectável",
+            "Documento com pouco texto extraído": "Documento com pouco texto extraído",
+            "Documento parece conter apenas imagens": "PDF composto apenas por imagens",
+            "FileNotFoundError": "Arquivo não encontrado",
+            "PermissionError": "Sem permissão para acessar o arquivo",
+            "IsADirectoryError": "O caminho indicado é uma pasta, não um arquivo",
+        }
+        for chave, valor in mapa_erros.items():
+            if chave in mensagem:
+                return valor
+        return "Erro durante processamento"
 
     def _on_finalizado(self):
         self.worker = None
 
     def _mostrar_botoes_resultado(self):
+        self.results_table.setVisible(True)
         self.results_card.setVisible(True)
         self.btn_copiar_anon.setVisible(self.chk_anon.isChecked())
 
     def _ocultar_botoes_resultado(self):
+        self.results_table.setVisible(False)
         self.results_card.setVisible(False)
 
     def copiar_markdown(self):
         if not self._ultimo_resultado:
+            self.status_bar.set_status("Nenhum resultado disponível para copiar", True)
             return
         caminho = self._ultimo_resultado.get("markdown")
-        if caminho:
+        if caminho and Path(caminho).exists():
             QGuiApplication.clipboard().setText(
                 Path(caminho).read_text(encoding="utf-8")
             )
-            self.status_bar.set_status("✔ Markdown copiado", False)
+            self.status_bar.set_status("✔ Markdown copiado para a área de transferência", False)
+        else:
+            self.status_bar.set_status("Arquivo Markdown não disponível", True)
 
     def copiar_anonimizado(self):
         if not self._ultimo_resultado:
+            self.status_bar.set_status("Nenhum resultado disponível para copiar", True)
             return
         caminho = self._ultimo_resultado.get("anon")
-        if caminho:
+        if caminho and Path(caminho).exists():
             QGuiApplication.clipboard().setText(
                 Path(caminho).read_text(encoding="utf-8")
             )
-            self.status_bar.set_status("✔ Anonimizado copiado", False)
+            self.status_bar.set_status("✔ Anonimizado copiado para a área de transferência", False)
+        else:
+            self.status_bar.set_status("Arquivo anonimizado não disponível. Verifique se a opção está habilitada.", True)
 
     def _on_arquivos_soltos(self, arquivos):
         if not arquivos:
