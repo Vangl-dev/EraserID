@@ -91,9 +91,41 @@ EraserID/
     └── linux/              # Atalho e instalação
 ```
 
+## Ambiente Oficial de Desenvolvimento
+
+Para evitar divergências de Python e virtualenv entre ambientes, o EraserID utiliza um fluxo padronizado:
+
+| Componente | Ambiente |
+|------------|----------|
+| **Editor** | VS Code (BigLinux) |
+| **Execução** | Ubuntu via distrobox |
+
+### Como usar
+
+1. Abra o projeto no VS Code (BigLinux)
+2. Execute o script `run-dev.sh` no terminal para iniciar a aplicação:
+   ```bash
+   ./run-dev.sh
+   ```
+
+Ou execute manualmente pelo terminal Ubuntu (distrobox):
+```bash
+distrobox enter Ubuntu
+cd /home/vanessa/Projetos/EraserID
+source .venv/bin/activate
+python main.py
+```
+
+### Por que este fluxo?
+
+- O Ubuntu (distrobox) fornece Python 3.12 estável
+- Evita conflitos entre o Python do sistema BigLinux (Manjaro) e o projeto
+- Garante que todas as dependências estejam instaladas no ambiente correto
+- A virtualenv tem um único responsável (Ubuntu distrobox)
+
 ## Requisitos
 
-- Python 3.10+
+- Python 3.12+ (via Ubuntu distrobox)
 - PySide6
 - PyMuPDF (fitz)
 - markitdown
