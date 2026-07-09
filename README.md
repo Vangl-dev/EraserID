@@ -7,12 +7,14 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 ## Funcionalidades
 
 - Conversão automática para Markdown
-- Anonimização de dados sensíveis (CPF, CNPJ, e-mail, telefone, processo)
+- Anonimização híbrida (Regex + spaCy NER)
+- Detecção de: CPF, CNPJ, e-mail, telefone, processo, RG, OAB, placas, nomes, endereços, empresas
 - Processamento individual ou em lote
 - Drag & Drop nativo
 - Cópia direta para área de transferência
 - Interface desktop com tema nativo Qt/KDE
 - Persistência de configurações
+- Funciona 100% offline
 
 ## Formatos suportados
 
@@ -29,6 +31,30 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 - Markdown original
 - Markdown anonimizado
 - YAML com mapeamento das substituições
+
+## Anonimização
+
+O EraserID utiliza um sistema de anonimização híbrida:
+
+### Regex (padrões)
+- CPF, CNPJ, RG, OAB
+- E-mail, Telefone
+- Processo judicial
+- Placas de veículo
+- NIT, PIS, CNH
+- Endereço IP
+
+### spaCy NER (reconhecimento de entidades)
+- Nomes de pessoas
+- Empresas e organizações
+- Endereços e localidades
+- Cidades e estados
+
+### Vantagens
+- Funciona 100% offline
+- Modelo de linguagem local (~13MB)
+- Compatível com BigLinux e Windows
+- Não depende de internet ou APIs externas
 
 ## Instalação
 

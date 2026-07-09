@@ -115,3 +115,134 @@ class RegexConnector:
             texto = substituir(regex, prefixo, texto)
 
         return texto, mapa, stats
+
+
+class SpacyConnector:
+    """Connector that uses spaCy NER for enhanced anonymization."""
+
+    def __init__(self):
+        self._nlp = None
+        self._available = False
+
+    @property
+    def name(self) -> str:
+        return "SpacyAnonymizer"
+
+    @property
+    def capabilities(self) -> set[Capability]:
+        return {Capability.ANONYMIZATION}
+
+    def connect(self) -> bool:
+        try:
+            import spacy
+            self._nlp = spacy.load("pt_core_news_sm")
+            self._available = True
+            return True
+        except (ImportError, OSError):
+            self._available = False
+            return False
+
+    def process(self, file_path: Path, **kwargs) -> DocumentResult:
+        content = kwargs.get("content", "")
+        mapa = kwargs.get("mapping", {})
+
+        if not self._available or not self._nlp:
+            return DocumentResult(
+                original_path=file_path,
+                content=content,
+                metadata={
+                    "connector": self.name,
+                    "available": False,
+                    "message": "spaCy model not available. Using regex only.",
+                },
+                anonymized=False,
+                mapping=mapa,
+            )
+
+        texto, spacy_mapa, stats = self._anonimizar_spacy(content, mapa)
+
+        return DocumentResult(
+            original_path=file_path,
+            content=texto,
+            metadata={
+                "connector": self.name,
+                "available": True,
+                "anonymization_stats": stats.to_dict(),
+            },
+            anonymized=True,
+            mapping=spacy_mapa,
+        )
+
+    def can_process(self, file_path: Path) -> bool:
+        return True
+
+    def disconnect(self) -> None:
+        pass
+
+    def _anonimizar_spacy(
+        self, texto: str, existing_mapa: dict[str, str]
+    ) -> tuple[str, dict[str, str], AnonymizationStats]:
+        mapa = existing_mapa.copy()
+        stats = AnonymizationStats()
+
+        doc = self._nlp(texto)
+
+        spacy_to_prefix = {
+            "PER": "PESSOA",
+            "ORG": "EMPRESA",
+            "LOC": "LOCAL",
+        }
+
+        excluded_words = {
+            "PESSOA", "EMPRESA", "LOCAL", "RG", "CPF", "CNPJ", "OAB",
+            "EMAIL", "TELEFONE", "PROCESSO", "ACAO", "INDENIZACAO",
+            "Vossa", "Excelencia", "Merito", "Justica", "Direito",
+            "Art", "Inciso", "Paragrafo", "Alinea", "Letra",
+            "Vossa Excelencia", "RG n.", "CPF/MF", "CNPJ sob",
+            "RECLAMANTE", "RECLAMADO", "ADVOCADO", "EXMO", "SR", "DR",
+            "JUIZ", "VARA", "FORO", "COMARCA", "REGIONAL",
+        }
+
+        contador = {}
+        for key in mapa:
+            if "_" in key:
+                prefix, num = key.rsplit("_", 1)
+                if prefix in spacy_to_prefix.values():
+                    contador[prefix] = max(contador.get(prefix, 0), int(num))
+
+        replacements = []
+        for ent in doc.ents:
+            if ent.label_ in spacy_to_prefix:
+                prefix = spacy_to_prefix[ent.label_]
+                if prefix not in contador:
+                    contador[prefix] = 0
+
+                text_to_replace = ent.text.strip()
+
+                if text_to_replace in excluded_words or len(text_to_replace) <= 2:
+                    continue
+
+                if text_to_replace.upper() in excluded_words:
+                    continue
+
+                already_replaced = False
+                for existing_key, existing_value in mapa.items():
+                    if text_to_replace in existing_value or existing_value in text_to_replace:
+                        already_replaced = True
+                        break
+
+                if not already_replaced and len(text_to_replace) > 2:
+                    contador[prefix] += 1
+                    chave = f"{prefix}_{contador[prefix]:03d}"
+                    mapa[chave] = text_to_replace
+                    stats.total_replacements += 1
+                    stats.categories_found[prefix] = stats.categories_found.get(prefix, 0) + 1
+                    if prefix not in stats.entities_found:
+                        stats.entities_found.append(prefix)
+                    replacements.append((ent.start_char, ent.end_char, f"[{chave}]"))
+
+        replacements.sort(key=lambda x: x[0], reverse=True)
+        for start, end, replacement in replacements:
+            texto = texto[:start] + replacement + texto[end:]
+
+        return texto, mapa, stats
