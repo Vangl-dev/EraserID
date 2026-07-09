@@ -8,6 +8,8 @@ dist/
 build/
 *.spec.bak
 .ruff_cache/
+.coverage
+.coverage.*
 packaging/windows/dist/
 packaging/windows/build/
 packaging/windows/*.spec.bak
