@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from src.core.models.document import DocumentResult
-from src.core.document_validator import DocumentValidator, DocumentQuality
+from src.core.document_validator import DocumentValidator, DocumentQuality, ConversionQuality
 from src.registries.workflow_registry import WorkflowRegistry
 from src.services.pipeline_engine import PipelineEngine
 from src.services.event_bus import EventBus, EventType
@@ -40,6 +40,8 @@ class ProcessingService:
                     "file": file_path.name,
                     "error": validation.message,
                     "suggestions": validation.suggestions,
+                    "details": validation.details,
+                    "conversion_quality": validation.conversion_quality.value,
                 },
                 source="ProcessingService",
             )

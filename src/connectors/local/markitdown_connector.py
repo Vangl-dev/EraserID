@@ -1,9 +1,10 @@
+import time
 from pathlib import Path
 
 from markitdown import MarkItDown
 
 from src.core.capabilities import Capability
-from src.core.models.document import DocumentResult
+from src.core.models.document import DocumentResult, ConversionMetrics
 
 
 class MarkItDownConnector:
@@ -29,12 +30,31 @@ class MarkItDownConnector:
         return True
 
     def process(self, file_path: Path, **kwargs) -> DocumentResult:
+        start_time = time.time()
+
         resultado = self._md.convert(str(file_path))
+        content = resultado.text_content
+
+        processing_time = time.time() - start_time
+
+        lines = content.count("\n") + (1 if content and not content.endswith("\n") else 0)
+        words = len(content.split()) if content.strip() else 0
+
+        metrics = ConversionMetrics(
+            pages_detected=1,
+            pages_processed=1 if content.strip() else 0,
+            characters_extracted=len(content),
+            lines=lines,
+            words=words,
+            processing_time=processing_time,
+            method_used=self.name,
+        )
 
         return DocumentResult(
             original_path=file_path,
-            content=resultado.text_content,
+            content=content,
             metadata={"connector": self.name},
+            metrics=metrics,
         )
 
     def can_process(self, file_path: Path) -> bool:
