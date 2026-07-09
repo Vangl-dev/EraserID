@@ -5,10 +5,10 @@
 | Campo | Valor |
 |-------|-------|
 | **Projeto** | EraserID |
-| **Versão** | 1.2.0-rc1 |
-| **Status** | Release Candidate (Fase 2 Iniciada) |
+| **Versão** | 1.0.0-rc2 |
+| **Status** | Release Candidate Estável |
 | **Data Início** | 2025-01-01 |
-| **Última Atualização** | 2026-07-07 |
+| **Última Atualização** | 2026-07-09 |
 | **Responsável** | VanglDev |
 
 ## Contexto Atual
