@@ -1,5 +1,4 @@
 import pytest
-from pathlib import Path
 
 from src.benchmark.metrics import BenchmarkMetrics, BenchmarkResult
 from src.benchmark.runner import BenchmarkRunner

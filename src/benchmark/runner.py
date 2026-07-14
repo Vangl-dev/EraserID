@@ -132,7 +132,7 @@ class BenchmarkRunner:
 
             if content:
                 non_empty_lines = len(
-                    [l for l in content.split("\n") if l.strip()]
+                    [line for line in content.split("\n") if line.strip()]
                 )
                 metrics.text_density = (
                     metrics.characters_extracted / non_empty_lines

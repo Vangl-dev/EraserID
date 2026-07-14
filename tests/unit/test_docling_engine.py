@@ -2,7 +2,6 @@ import pytest
 from pathlib import Path
 
 from src.engines.docling_engine import DoclingEngine
-from src.core.models.document import DocumentResult
 
 
 class TestDoclingEngine:
