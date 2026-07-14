@@ -34,16 +34,16 @@ class AnonymizedMarkdownExporter:
     def output_format(self) -> str:
         return "md"
 
-    def export(self, document: DocumentResult, output_path: Path) -> Path | None:
-        if not document.anonymized or not document.mapping:
-            return None
-
-        anonymized_content = self._apply_anonymization(
-            document.content, document.mapping
-        )
+    def export(self, document: DocumentResult, output_path: Path) -> Path:
+        if document.anonymized and document.mapping:
+            content = self._apply_anonymization(
+                document.content, document.mapping
+            )
+        else:
+            content = document.content
 
         return self._adapter.save_anonymized(
-            anonymized_content, document.original_path, output_path
+            content, document.original_path, output_path
         )
 
     def _apply_anonymization(self, content: str, mapping: dict[str, str]) -> str:

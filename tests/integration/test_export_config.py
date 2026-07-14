@@ -117,6 +117,48 @@ class TestExportConfiguration:
         assert len(anon_files) == 0
         assert len(yml_files) == 0
 
+    def test_anonymized_always_created(self, service, temp_dir):
+        """Test that _anon.md is always created when 'anonymized' is checked,
+        even if no entities are found (no anonymization applied)."""
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": True, "anonymized": True},
+            "output_path": temp_dir,
+        }
+
+        result = service.process_file(
+            Path("tests/fixtures/sample.txt"),
+            "conversion",
+            config,
+        )
+
+        md_files = [f for f in temp_dir.glob("*.md") if "_anon" not in f.name]
+        anon_files = list(temp_dir.glob("*_anon.md"))
+
+        assert len(md_files) == 1, "Original markdown should be created"
+        assert len(anon_files) == 1, "Anonymized markdown should ALWAYS be created"
+        assert anon_files[0].stat().st_size > 0, "Anonymized file should not be empty"
+
+    def test_anonymized_created_without_entities(self, temp_dir):
+        """Test that _anon.md is created even when document has no entities."""
+        from src.exporters.markdown_exporter import AnonymizedMarkdownExporter
+        from src.core.models.document import DocumentResult
+
+        exporter = AnonymizedMarkdownExporter()
+        doc = DocumentResult(
+            original_path=Path("test.txt"),
+            content="Simple text without any sensitive data.",
+            anonymized=False,
+            mapping=None,
+        )
+
+        result = exporter.export(doc, temp_dir)
+
+        assert result is not None, "Exporter should return a path, not None"
+        assert result.exists(), "File should be created"
+        assert result.name == "test_anon.md", "File should have _anon suffix"
+        assert result.read_text(encoding="utf-8") == doc.content, "Content should match original"
+
     def test_invalid_config_raises_error(self, service, temp_dir):
         """Test that invalid config raises ValueError."""
         config = {
