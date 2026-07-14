@@ -13,7 +13,7 @@ class BenchmarkReport:
     def generate(self) -> str:
         """Gera o relatório completo."""
         lines = [
-            "# Benchmark de Conversão",
+            "# Benchmark de Conversão — PDFs Jurídicos",
             "",
             f"**Data:** {datetime.now().strftime('%Y-%m-%d %H:%M')}",
             f"**Engines testados:** {len(self._results)}",
@@ -21,8 +21,10 @@ class BenchmarkReport:
         ]
 
         lines.extend(self._summary_section())
+        lines.extend(self._legal_metrics_section())
         lines.extend(self._detailed_section())
         lines.extend(self._comparison_section())
+        lines.extend(self._conclusion_section())
 
         return "\n".join(lines)
 
@@ -55,6 +57,29 @@ class BenchmarkReport:
         lines.append("")
         return lines
 
+    def _legal_metrics_section(self) -> list[str]:
+        """Seção de métricas jurídicas."""
+        lines = [
+            "## Métricas Jurídicas",
+            "",
+            "| Engine | Processos | CPFs | CNPJs | Artigos | Datas | Valores |",
+            "|--------|-----------|------|-------|---------|-------|---------|",
+        ]
+
+        for result in self._results:
+            lines.append(
+                f"| {result.engine_name} "
+                f"| {result.total_processos} "
+                f"| {result.total_cpfs} "
+                f"| {result.total_cnpjs} "
+                f"| {result.total_artigos} "
+                f"| {result.total_datas} "
+                f"| {result.total_valores} |"
+            )
+
+        lines.append("")
+        return lines
+
     def _detailed_section(self) -> list[str]:
         """Seção detalhada por engine."""
         lines = ["## Detalhes por Engine", ""]
@@ -64,11 +89,11 @@ class BenchmarkReport:
             lines.append("")
             lines.append(
                 "| Documento | Categoria | Tempo | Caracteres | Palavras | "
-                "Títulos | Tabelas | Links |"
+                "Processos | CPFs | CNPJs |"
             )
             lines.append(
                 "|-----------|-----------|-------|------------|----------| "
-                "--------|---------|-------|"
+                "----------|------|-------|"
             )
 
             for m in result.metrics:
@@ -79,9 +104,9 @@ class BenchmarkReport:
                         f"| {m.processing_time:.3f}s "
                         f"| {m.characters_extracted:,} "
                         f"| {m.words:,} "
-                        f"| {m.titles_found} "
-                        f"| {m.tables_detected} "
-                        f"| {m.links_detected} |"
+                        f"| {m.processos_found} "
+                        f"| {m.cpfs_found} "
+                        f"| {m.cnpjs_found} |"
                     )
                 else:
                     lines.append(
@@ -144,6 +169,58 @@ class BenchmarkReport:
                 f"| {result.avg_text_density:.1f} |"
             )
 
+        lines.append("")
+
+        lines.append("### Detecção de Entidades Jurídicas")
+        lines.append("")
+        lines.append("| Engine | Processos | CPFs | CNPJs | Artigos | Datas | Valores |")
+        lines.append("|--------|-----------|------|-------|---------|-------|---------|")
+
+        for result in sorted(
+            self._results, key=lambda r: r.total_processos + r.total_cpfs + r.total_cnpjs, reverse=True
+        ):
+            lines.append(
+                f"| {result.engine_name} "
+                f"| {result.total_processos} "
+                f"| {result.total_cpfs} "
+                f"| {result.total_cnpjs} "
+                f"| {result.total_artigos} "
+                f"| {result.total_datas} "
+                f"| {result.total_valores} |"
+            )
+
+        lines.append("")
+
+        return lines
+
+    def _conclusion_section(self) -> list[str]:
+        """Seção de conclusão."""
+        lines = ["## Conclusão", ""]
+
+        if not self._results:
+            lines.append("*Nenhum engine testado.*")
+            lines.append("")
+            return lines
+
+        valid_results = [r for r in self._results if r.successful_documents > 0]
+
+        if not valid_results:
+            lines.append("*Nenhum engine processou documentos com sucesso.*")
+            lines.append("")
+            return lines
+
+        best_time = min(valid_results, key=lambda r: r.avg_processing_time)
+        best_chars = max(valid_results, key=lambda r: r.total_characters)
+        best_entities = max(
+            valid_results,
+            key=lambda r: r.total_processos + r.total_cpfs + r.total_cnpjs,
+        )
+
+        lines.append("### Melhores Resultados")
+        lines.append("")
+        lines.append(f"- **Mais rápido:** {best_time.engine_name} ({best_time.avg_processing_time:.3f}s)")
+        lines.append(f"- **Mais caracteres:** {best_chars.engine_name} ({best_chars.total_characters:,})")
+        lines.append(f"- **Mais entidades jurídicas:** {best_entities.engine_name}")
         lines.append("")
 
         return lines

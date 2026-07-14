@@ -1,7 +1,7 @@
 import time
 import re
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable, Any
 
 from src.benchmark.metrics import BenchmarkMetrics, BenchmarkResult
 
@@ -17,9 +17,13 @@ class BenchmarkableEngine(Protocol):
 
     def can_process(self, file_path: Path) -> bool: ...
 
+    def connect(self) -> bool: ...
+
+    def disconnect(self) -> None: ...
+
 
 class BenchmarkRunner:
-    """Executa benchmark comparativo entre engines."""
+    """Executa benchmark comparativo entre engines usando PDFs."""
 
     CATEGORIES = [
         "jucesp",
@@ -27,7 +31,6 @@ class BenchmarkRunner:
         "contratos",
         "peticoes",
         "matriculas",
-        "digitalizados",
     ]
 
     def __init__(self, fixtures_dir: Path):
@@ -38,7 +41,7 @@ class BenchmarkRunner:
         self._engines.append(engine)
 
     def discover_documents(self) -> dict[str, list[Path]]:
-        """Descobre documentos organizados por categoria."""
+        """Descobre documentos PDF organizados por categoria."""
         documents: dict[str, list[Path]] = {}
 
         for category in self.CATEGORIES:
@@ -46,7 +49,7 @@ class BenchmarkRunner:
             if category_dir.exists():
                 docs = sorted(
                     f for f in category_dir.iterdir()
-                    if f.is_file() and not f.name.startswith(".")
+                    if f.is_file() and f.suffix.lower() == ".pdf"
                 )
                 if docs:
                     documents[category] = docs
@@ -120,6 +123,13 @@ class BenchmarkRunner:
             metrics.links_detected = self._count_links(content)
             metrics.images_detected = self._count_images(content)
 
+            metrics.processos_found = self._count_processos(content)
+            metrics.cpfs_found = self._count_cpfs(content)
+            metrics.cnpjs_found = self._count_cnpjs(content)
+            metrics.artigos_found = self._count_artigos(content)
+            metrics.datas_found = self._count_datas(content)
+            metrics.valores_found = self._count_valores(content)
+
             if content:
                 non_empty_lines = len(
                     [l for l in content.split("\n") if l.strip()]
@@ -144,7 +154,8 @@ class BenchmarkRunner:
 
     def _count_tables(self, content: str) -> int:
         """Conta tabelas no Markdown."""
-        return len(re.findall(r"^\|.+\|$", content, re.MULTILINE)) // 3 if content else 0
+        rows = len(re.findall(r"^\|.+\|$", content, re.MULTILINE))
+        return rows // 3 if rows >= 3 else 0
 
     def _count_links(self, content: str) -> int:
         """Conta links no Markdown."""
@@ -153,3 +164,41 @@ class BenchmarkRunner:
     def _count_images(self, content: str) -> int:
         """Conta imagens no Markdown."""
         return len(re.findall(r"!\[.*?\]\(.+?\)", content))
+
+    def _count_processos(self, content: str) -> int:
+        """Conta números de processo (CNJ)."""
+        return len(re.findall(
+            r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}", content
+        ))
+
+    def _count_cpfs(self, content: str) -> int:
+        """Conta CPFs."""
+        return len(re.findall(
+            r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b", content
+        ))
+
+    def _count_cnpjs(self, content: str) -> int:
+        """Conta CNPJs."""
+        return len(re.findall(
+            r"\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}\s*-?\s*\d{2}\b", content
+        ))
+
+    def _count_artigos(self, content: str) -> int:
+        """Conta referências a artigos (Art. X)."""
+        return len(re.findall(r"\bArt\.?\s*\d+", content, re.IGNORECASE))
+
+    def _count_datas(self, content: str) -> int:
+        """Conta datas no formato DD/MM/AAAA ou DD de Mês de AAAA."""
+        ddmmyyyy = len(re.findall(
+            r"\b\d{2}/\d{2}/\d{4}\b", content
+        ))
+        extenso = len(re.findall(
+            r"\d{1,2}\s+de\s+\w+\s+de\s+\d{4}", content
+        ))
+        return ddmmyyyy + extenso
+
+    def _count_valores(self, content: str) -> int:
+        """Conta valores monetários (R$ X.XXX,XX)."""
+        return len(re.findall(
+            r"R\$\s*[\d.,]+", content
+        ))

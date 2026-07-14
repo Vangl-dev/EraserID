@@ -23,6 +23,12 @@ class BenchmarkMetrics:
     text_density: float = 0.0
     success: bool = True
     error_message: str = ""
+    processos_found: int = 0
+    cpfs_found: int = 0
+    cnpjs_found: int = 0
+    artigos_found: int = 0
+    datas_found: int = 0
+    valores_found: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -42,6 +48,12 @@ class BenchmarkMetrics:
             "text_density": round(self.text_density, 2),
             "success": self.success,
             "error": self.error_message,
+            "processos": self.processos_found,
+            "cpfs": self.cpfs_found,
+            "cnpjs": self.cnpjs_found,
+            "artigos": self.artigos_found,
+            "datas": self.datas_found,
+            "valores": self.valores_found,
         }
 
 
@@ -78,6 +90,30 @@ class BenchmarkResult:
         densities = [m.text_density for m in self.metrics if m.success]
         return sum(densities) / len(densities) if densities else 0.0
 
+    @property
+    def total_processos(self) -> int:
+        return sum(m.processos_found for m in self.metrics if m.success)
+
+    @property
+    def total_cpfs(self) -> int:
+        return sum(m.cpfs_found for m in self.metrics if m.success)
+
+    @property
+    def total_cnpjs(self) -> int:
+        return sum(m.cnpjs_found for m in self.metrics if m.success)
+
+    @property
+    def total_artigos(self) -> int:
+        return sum(m.artigos_found for m in self.metrics if m.success)
+
+    @property
+    def total_datas(self) -> int:
+        return sum(m.datas_found for m in self.metrics if m.success)
+
+    @property
+    def total_valores(self) -> int:
+        return sum(m.valores_found for m in self.metrics if m.success)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "engine": self.engine_name,
@@ -87,5 +123,11 @@ class BenchmarkResult:
             "total_characters": self.total_characters,
             "total_words": self.total_words,
             "avg_text_density": round(self.avg_text_density, 2),
+            "total_processos": self.total_processos,
+            "total_cpfs": self.total_cpfs,
+            "total_cnpjs": self.total_cnpjs,
+            "total_artigos": self.total_artigos,
+            "total_datas": self.total_datas,
+            "total_valores": self.total_valores,
             "metrics": [m.to_dict() for m in self.metrics],
         }

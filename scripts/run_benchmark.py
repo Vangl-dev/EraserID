@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Script para executar o benchmark de conversão."""
+"""Script para executar o benchmark de conversão com PDFs."""
 
 from pathlib import Path
 
@@ -10,14 +10,14 @@ from src.connectors.local.markitdown_connector import MarkItDownConnector
 
 
 def main():
-    fixtures_dir = Path("tests/fixtures/real_documents")
+    fixtures_dir = Path("tests/fixtures/pdf")
 
     runner = BenchmarkRunner(fixtures_dir)
 
     runner.register_engine(PyMuPDFConnector())
     runner.register_engine(MarkItDownConnector())
 
-    print("Executando benchmark...")
+    print("Executando benchmark com PDFs...")
     results = runner.run()
 
     report = BenchmarkReport(results)
@@ -32,6 +32,9 @@ def main():
         print(f"  Sucesso: {result.successful_documents}")
         print(f"  Tempo médio: {result.avg_processing_time:.3f}s")
         print(f"  Total caracteres: {result.total_characters:,}")
+        print(f"  Processos: {result.total_processos}")
+        print(f"  CPFs: {result.total_cpfs}")
+        print(f"  CNPJs: {result.total_cnpjs}")
 
 
 if __name__ == "__main__":
