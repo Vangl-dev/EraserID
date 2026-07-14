@@ -1,0 +1,39 @@
+CERTIDÃO DE MATRÍCULA Nº 123.456
+
+Serviço de Registro de Imóveis
+Circunscrição: São Paulo/SP
+Matrícula: 123.456
+
+IMÓVEL
+Tipo: Apartamento
+Área: 85,00 m²
+Endereço: Rua das Flores, nº 456, apto 12, São Paulo/SP
+CEP: 01234-567
+
+PROPRIETÁRIO
+Nome: Maria Santos
+CPF: 987.654.321-00
+Nascimento: 01/01/1980
+Profissão: Advogada
+
+HISTÓRICO
+1. Aquisição: Compra por escritura pública de 10/06/2020, lavrada pelo
+Tabelião Pedro Costa, matrícula nº 789, do 1º Ofício de Notas.
+
+2. Hipoteca: Contratada junto ao Banco XYZ, CNPJ 11.222.333/0001-44,
+em 15/06/2020, pelo valor de R$ 350.000,00 (trezentos e cinquenta
+mil reais), para financiamento da aquisição.
+
+3. Penhora: Decretada pela Justiça Federal, processo nº
+0001234-56.2023.5.02.0001, em 20/03/2023.
+
+ANOTAÇÕES
+- IPTU em dia até 2024
+- Condomínio: R$ 800,00 mensais
+- Certidão negativa de débitos: Emitida em 01/01/2024
+
+São Paulo, 10 de julho de 2024.
+
+_____________________________
+Dr. Carlos Mendes
+Registrador de Imóveis
