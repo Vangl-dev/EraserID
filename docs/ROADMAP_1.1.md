@@ -182,4 +182,4 @@ Estas limitações requerem soluções muito complexas para o escopo do projeto.
 
 ---
 
-**Última atualização:** 2026-07-09
+**Última atualização:** 2026-07-14

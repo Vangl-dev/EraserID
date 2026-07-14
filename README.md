@@ -90,31 +90,47 @@ Em preparação.
 
 ```
 EraserID/
-├── main.py                 # Ponto de entrada
-├── app_info.py             # Metadados e versão
-├── run.sh                  # Script de execução
-├── requirements.txt        # Dependências
-├── ui/
-│   ├── main_window.py      # Janela principal
-│   ├── components.py       # Widgets reutilizáveis
-│   ├── design_system.py    # Tokens de design
-│   └── workers.py          # Processamento em background
-├── converters/
-│   └── converter.py        # Conversão de formatos
-├── processors/
-│   └── processor.py        # Pipeline de processamento
-├── anonymizer/
-│   ├── anonymizer.py       # Lógica de anonimização
-│   └── patterns.py         # Regex para detecção
-├── exporters/
-│   └── yaml_export.py      # Exportação YAML
-├── resources/
-│   ├── icon.png
-│   └── icon256.png
-└── packaging/
-    ├── windows/            # PyInstaller
-    ├── flatpak/            # Flatpak
-    └── linux/              # Atalho e instalação
+├── main.py                     # Ponto de entrada
+├── app_info.py                 # Metadados e versão
+├── run.sh                      # Script de execução
+├── run-dev.sh                  # Script de dev (distrobox)
+├── requirements.txt            # Dependências
+├── src/                        # Núcleo da aplicação
+│   ├── core/                   # Interfaces e modelos (puro)
+│   │   ├── interfaces/         # Protocols (Connector, Exporter, Workflow)
+│   │   ├── models/             # Dataclasses (DocumentResult, etc.)
+│   │   ├── capabilities.py     # Capability Flag enum
+│   │   └── document_validator.py
+│   ├── connectors/             # Conexões com fontes de processamento
+│   │   ├── local/              # PyMuPDF, MarkItDown, Regex, spaCy
+│   │   └── remote/             # Futuro
+│   ├── adapters/               # Normalização de resultados
+│   ├── exporters/              # Geração de saída (Markdown, YAML)
+│   ├── workflows/              # Sequências de etapas
+│   ├── registries/             # Catálogos de implementações
+│   ├── resolver/               # Resolução baseada em capabilities
+│   ├── policies/               # Regras de processamento
+│   ├── services/               # Orquestração (PipelineEngine, EventBus)
+│   └── config/                 # Configuração centralizada
+├── ui/                         # Interface gráfica (MVVM)
+│   ├── app.py                  # Bootstrap
+│   ├── main_window.py          # Router entre views
+│   ├── views/                  # Telas
+│   ├── viewmodels/             # Estado + lógica de apresentação
+│   ├── widgets/                # Componentes atômicos
+│   ├── design_system/          # Tokens visuais
+│   └── resources/              # Assets
+├── tests/                      # Testes
+│   ├── unit/                   # 105 testes unitários
+│   ├── integration/            # 5 testes de integração
+│   └── fixtures/               # Dados de teste
+├── docs/                       # Documentação
+├── packaging/                  # Empacotamento
+│   ├── windows/                # PyInstaller
+│   ├── linux/                  # Atalho e instalação
+│   └── flatpak/                # Flatpak
+├── experiments/                # Provas de conceito
+└── resources/                  # Ícones e assets
 ```
 
 ## Ambiente Oficial de Desenvolvimento
@@ -157,6 +173,7 @@ python main.py
 - markitdown
 - PyYAML
 - beautifulsoup4
+- spaCy + pt_core_news_sm
 
 ## Build Automático
 

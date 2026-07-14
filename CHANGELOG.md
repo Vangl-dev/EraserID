@@ -5,6 +5,31 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.0.1] - 2026-07-14
+
+Sprint 1.0.1 — Consolidação da Release.
+
+### Documentação
+
+- Documentação consolidada em docs/
+- README.md atualizado com arquitetura completa
+- CHANGELOG.md revisado e padronizado
+- docs/PROJECT_STATE.md criado
+- docs/LIMITACOES.md expandido com limitação de anonimização
+- docs/ROADMAP_1.1.md revisado
+
+### Organização
+
+- Estrutura de diretórios verificada e documentada
+- Módulos legados identificados (converters/, processors/, anonymizer/, exporters/)
+- Código morto e imports não utilizados catalogados
+
+### Testes
+
+- 110 testes (105 unitários + 5 integração) — 100% passando
+
+---
+
 ## [1.0.0] - 2026-07-09
 
 Release estable da versão 1.0 do EraserID.

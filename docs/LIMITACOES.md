@@ -168,6 +168,27 @@ PDFs com proteção contra cópia ou extração de texto.
 
 ---
 
+## 7. Anonimização Baseada em Regex + spaCy
+
+### Descrição
+
+A anonimização do EraserID utiliza detecção por Regex (padrões fixos) e spaCy NER (reconhecimento de entidades). Ambos os mecanismos são probabilísticos e podem gerar falsos positivos ou falsos negativos.
+
+### Comportamento Esperado
+
+- Falsos positivos: entidades não-sensíveis marcadas como sensíveis
+- Falsos negativos: entidades sensíveis não detectadas
+- Nomes pouco comuns podem não ser reconhecidos pelo spaCy
+- Endereços incompletos podem não ser detectados
+
+### Solução Necessária
+
+- Revisão humana sempre recomendada
+- Perfis de anonimização por domínio (v1.1)
+- Redução de falsos positivos via exclusões configuráveis
+
+---
+
 ## Resumo das Limitações
 
 | Limitação | Severidade | Solução |
@@ -178,10 +199,13 @@ PDFs com proteção contra cópia ou extração de texto.
 | Tabelas complexas | Baixa | Parser de tabelas |
 | Caracteres especiais | Baixa | Detecção de codificação |
 | PDFs protegidos | Baixa | Remoção de proteção |
+| Anonimização Regex + spaCy | Média | Revisão humana sempre |
 
 ---
 
 ## Nota Técnica
+
+**Importante:** A anonimização é uma ferramenta de apoio. Nenhum resultado de anonimização deve ser considerado definitivo sem revisão humana. O EraserID reduz o trabalho manual, mas não substitui a verificação profissional.
 
 O PyMuPDF (utilizado pelo EraserID) extrai texto puro dos PDFs, sem preservar:
 
@@ -199,4 +223,4 @@ Para documentos que exigem preservação completa da estrutura, seriam necessár
 
 ---
 
-**Última atualização:** 2026-07-09
+**Última atualização:** 2026-07-14
