@@ -1,42 +1,52 @@
-# Roadmap — EraserID v1.1
+# Roadmap — EraserID v2.1
 
-**Data:** 2026-07-09
-**Versão Alvo:** 1.1.0
+**Data:** 2026-07-14
+**Versão Alvo:** 2.1.0
 **Status:** Planejamento
 
 ---
 
 ## Objetivo
 
-Expandir as capacidades do EraserID com base nas limitações identificadas na v1.0.0.
+Expandir as capacidades do EraserID com base nas limitações identificadas na v2.0.0.
 
 **Princípio:** Todas as melhorias devem ser motivadas por documentos reais, não por hipóteses.
 
 ---
 
-## Funcionalidades Planejadas
+## Funcionalidades Concluídas (v2.0.0)
 
-### 1. Arquitetura de Múltiplos Motores de Conversão
+### ✅ Arquitetura de Múltiplos Motores de Conversão
 
-**Prioridade:** Alta
+**Concluído:** Sprint 1.1.0
 
-**Descrição:**
-Implementar suporte a múltiplos motores de extração de texto, permitindo escolher o mais adequado para cada tipo de documento.
+- Interface `ConversionEngine` implementada
+- `PyMuPDFEngine` implementado
+- `MarkItDownEngine` implementado
+- `DoclingEngine` integrado experimentalmente
+- `EngineRegistry` para gerenciar motores
 
-**Motores pretendidos:**
-- PyMuPDF (atual) - PDFs com texto
-- MarkItDown (atual) - DOCX, ODT, HTML
-- Tesseract OCR - PDFs baseados em imagem
-- MinerU - Documentos complexos (se viável)
+### ✅ Pipeline Unificada
 
-**Benefício:**
-- Melhor qualidade de extração
-- Suporte a mais formatos
-- Fallback automático
+**Concluído:** Sprint 1.2.1
+
+- Conversão → Regex → spaCy → Exportação
+- `AnonymizationState` enum
+- Exportadores simplificados
+
+### ✅ Benchmark Automatizado
+
+**Concluído:** Sprint 2.0.0 e 2.1.0
+
+- Framework de benchmark com métricas jurídicas
+- Comparação automática entre engines
+- Relatório gerado automaticamente
 
 ---
 
-### 2. OCR Opcional
+## Funcionalidades Planejadas (v2.1.0)
+
+### 1. OCR Opcional
 
 **Prioridade:** Alta
 
@@ -53,13 +63,9 @@ Integrar motor OCR para processar PDFs baseados em imagem.
 PDF → PyMuPDF → Texto vazio? → Tesseract OCR → Texto extraído
 ```
 
-**Benefício:**
-- Suporte a documentos digitalizados
-- Redução de "falhas" na conversão
-
 ---
 
-### 3. Integração com MinerU (Futura)
+### 2. Integração com MinerU
 
 **Prioridade:** Média
 
@@ -72,41 +78,9 @@ Avaliar viabilidade de integração com o MinerU para documentos extremamente co
 - Performance em CPU
 - Licença compatível
 
-**Status:**
-- Estudo técnico já realizado (Sprint RC-6)
-- Instalação pendente
-- Validação com documentos reais pendente
-
 ---
 
-### 4. Melhorias na Classificação de Qualidade
-
-**Prioridade:** Média
-
-**Descrição:**
-Aprimorar a classificação da qualidade do Markdown produzido.
-
-**Melhorias:**
-- Detectar automaticamente PDFs baseados em imagem
-- Identificar documentos com múltiplas colunas
-- Classificar qualidade da estrutura (não apenas tamanho)
-- Sugerir motor alternativo quando necessário
-
-**Classificação atual:**
-- Excelente (≥2000 chars)
-- Boa (≥500 chars)
-- Parcial (≥50 chars)
-- Insuficiente (<50 chars)
-- Falhou (0 chars)
-
-**Classificação pretendida:**
-- Adicionar: "Requer OCR"
-- Adicionar: "Layout complexo"
-- Adicionar: "Múltiplas colunas"
-
----
-
-### 5. Perfis de Anonimização
+### 3. Perfis de Anonimização
 
 **Prioridade:** Média
 
@@ -119,14 +93,9 @@ Permitir ao usuário escolher perfis de anonimização pré-configurados.
 - **Financeiro:** Foco em contas, transações, dados bancários
 - **Personalizado:** Seleção manual de entidades
 
-**Benefício:**
-- Facilidade de uso
-- Anonimização mais precisa
-- Menos falsos positivos
-
 ---
 
-### 6. Histórico de Processamento
+### 4. Histórico de Processamento
 
 **Prioridade:** Baixa
 
@@ -138,24 +107,6 @@ Manter registro das conversões anteriores para referência.
 - Estatísticas de uso
 - Possibilidade de reprocessar
 - Exportação do histórico
-
-**Benefício:**
-- Rastreabilidade
-- Análise de uso
-- Reprocessamento fácil
-
----
-
-## Cronograma Estimado
-
-| Funcionalidade | Sprint | Prazo Estimado |
-|----------------|--------|----------------|
-| Arquitetura de múltiplos motores | 1.1.1 | 2 semanas |
-| OCR Opcional | 1.1.2 | 3 semanas |
-| Classificação de qualidade | 1.1.3 | 1 semana |
-| Perfis de anonimização | 1.1.4 | 2 semanas |
-| Histórico de processamento | 1.1.5 | 1 semana |
-| Integração MinerU | 1.2.0 | 4 semanas |
 
 ---
 
@@ -171,7 +122,7 @@ Manter registro das conversões anteriores para referência.
 
 ## Limitações que Permanecerão
 
-As seguintes limitações **não serão tratadas** na v1.1:
+As seguintes limitações **não serão tratadas** na v2.1:
 
 - PDFs protegidos com DRM
 - Documentos com codificação exótica

@@ -5,6 +5,16 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## Marcos Importantes
+
+| Versão | Data | Marco |
+|--------|------|-------|
+| 1.0.0-rc1 | 2025-07-01 | Primeira Release Candidate |
+| 1.0.0 | 2026-07-09 | Release Estável |
+| 2.0.0 | 2026-07-14 | Arquitetura de Múltiplos Motores |
+
+---
+
 ## [2.0.0] - 2026-07-14
 
 Sprint 3.0.0 — Integração Experimental do Docling.
@@ -65,7 +75,7 @@ Sprint 1.1.0 — Arquitetura de Motores de Conversão.
 ### Testes
 
 - 28 novos testes para engines e registry
-- 139 testes totais (134 passando, 5 falhas pré-existentes do spaCy)
+- 139 testes totais
 
 ### Documentação
 

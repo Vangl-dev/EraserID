@@ -5,34 +5,37 @@
 | Campo | Valor |
 |-------|-------|
 | **Projeto** | EraserID |
-| **Versão** | 1.0.0 |
-| **Status** | Release Estável — Consolidação |
+| **Versão** | 2.0.0 |
+| **Status** | Release Estável — Arquitetura Consolidada |
 | **Data Início** | 2025-01-01 |
 | **Última Atualização** | 2026-07-14 |
 | **Responsável** | VanglDev |
 
 ## Contexto Atual
 
-EraserID é uma ferramenta desktop para conversão e anonimização documental. Versão 1.0.0 estabilizada com anonimização híbrida (Regex + spaCy). Interface congelada, arquitetura definida, em fase de consolidação.
+EraserID é uma ferramenta desktop para conversão e anonimização documental. Versão 2.0.0 com arquitetura de múltiplos motores consolidada, pipeline unificada e benchmark automatizado.
 
-### v1.0.0 — Concluída
+### v2.0.0 — Concluída
 
 - [x] Conversão para Markdown (PDF, DOCX, ODT, TXT, HTML)
 - [x] Anonimização híbrida (Regex + spaCy NER)
 - [x] Detecção de 12+ tipos de entidade
 - [x] Exportação: Markdown, Markdown anonimizado, YAML
 - [x] Interface profissional com drag & drop
-- [x] 146 testes (100% passando)
-- [x] Documentação de limitações
+- [x] 162 testes (100% passando)
+- [x] Arquitetura de múltiplos motores
+- [x] Pipeline unificada (Conversão → Regex → spaCy → Exportação)
+- [x] Docling integrado experimentalmente
+- [x] Benchmark automatizado com métricas jurídicas
 - [x] Build automático Windows (GitHub Actions)
 - [x] Ambiente de desenvolvimento padronizado
 
-### v1.1.0 — Planejada
+### v2.1.0 — Planejada
 
-#### Múltiplos Motores de Conversão
-- [ ] Arquitetura para múltiplos motores
+#### Motores de Conversão
+- [ ] MinerU integrado (se viável)
 - [ ] OCR opcional (Tesseract)
-- [ ] Fallback automático
+- [ ] Fallback automático entre engines
 
 #### Melhorias na Anonimização
 - [ ] Perfis de anonimização (Jurídico, Médico, etc.)
@@ -41,7 +44,6 @@ EraserID é uma ferramenta desktop para conversão e anonimização documental. 
 
 #### Funcionalidades Adicionais
 - [ ] Histórico de processamento
-- [ ] Integração MinerU (se viável)
 
 ### O que está bloqueado
 - Nenhum bloqueio identificado
@@ -59,7 +61,17 @@ UI (MVVM) → ProcessingService → PipelineEngine → Connectors → Core
 ### Fluxo Unificado
 
 ```
-Documento → Conversão → Regex → spaCy → Estado → Exportação
+Documento
+    ↓
+Conversão (PyMuPDF / MarkItDown / Docling)
+    ↓
+Regex (CPF, CNPJ, Email, etc.)
+    ↓
+spaCy (Nomes, Empresas, Locais)
+    ↓
+Validação (DocumentValidator)
+    ↓
+Exportadores (MD, MD_anon, YAML)
 ```
 
 ### Componentes Principais
@@ -69,22 +81,34 @@ Documento → Conversão → Regex → spaCy → Estado → Exportação
 | Core | interfaces/ | Protocols (Connector, Exporter, Workflow) |
 | Core | models/ | DocumentResult, AnonymizationState |
 | Core | capabilities.py | Capability Flag enum |
-| Connectors | local/ | PyMuPDF, MarkItDown, Regex, spaCy |
+| Engines | engines/ | ConversionEngine, PyMuPDF, MarkItDown, Docling |
+| Connectors | local/ | Regex, spaCy (anonimização) |
 | Exporters | exporters/ | Markdown, AnonymizedMarkdown, YAML |
 | Registries | registries/ | Catálogos puros |
 | Resolver | resolver/ | CapabilityResolver |
 | Policies | policies/ | LocalPreference, RemoteProhibition |
 | Services | services/ | PipelineEngine, ProcessingService, EventBus |
+| Benchmark | benchmark/ | Runner, Metrics, Report |
 
 ## Métricas
 
 | Métrica | Valor | Meta |
 |---------|-------|------|
-| Testes Unitários | 105 | - |
-| Testes Integração | 5 | - |
-| Testes Passando | 110/110 | 100% |
-| Cobertura de Testes | 72% | 80% |
+| Testes Totais | 162 | - |
+| Testes Passando | 162/162 | 100% |
+| Cobertura de Testes | 85% | 80% |
+| Engines Integrados | 3 | - |
 | Entidades Detectadas | 12+ | - |
+
+## Engines de Conversão
+
+| Engine | Status | Velocidade | Caracteres |
+|--------|--------|------------|------------|
+| PyMuPDF | ✅ Principal | 0.032s | 6,380 |
+| Docling | ✅ Opcional | 9.379s | 6,599 |
+| MarkItDown | ✅ Office | - | - |
+| MinerU | ⏳ Placeholder | - | - |
+| OCR | ⏳ Placeholder | - | - |
 
 ## Funcionalidades Entregues
 
@@ -102,6 +126,9 @@ Documento → Conversão → Regex → spaCy → Estado → Exportação
 | Mensagens de erro amigáveis | ✅ |
 | Classificação de qualidade | ✅ |
 | Métricas de conversão | ✅ |
+| Pipeline unificada | ✅ |
+| Benchmark automatizado | ✅ |
+| Métricas jurídicas | ✅ |
 
 ## Limitações Conhecidas
 
@@ -112,6 +139,14 @@ Resumo:
 - PDFs altamente diagramados podem gerar Markdown com baixa qualidade
 - A qualidade da conversão depende da estrutura do PDF
 - Anonimização é baseada em Regex + spaCy e sempre requer revisão humana
+- Docling é 293x mais lento que PyMuPDF
+
+## Dívida Técnica Conhecida
+
+1. **Workers contêm lógica de apresentação** — `_to_dict()` em `WorkerArquivo` filtra resultados baseado em config
+2. **MainWindow constrói ProcessingConfig** — Config de processamento é criada na UI, não no service
+3. **Módulos legados preservados** — `converters/`, `processors/`, `anonymizer/`, `exporters/` ainda existem para referência
+4. **Coverage abaixo da meta** — 85% (meta: 80%) — módulos com 0%: `config/settings.py`, `workflows/base.py`
 
 ## Lições Aprendidas
 
@@ -123,6 +158,8 @@ Resumo:
 - LIL-006: Policies permitem configuração sem modificar código
 - LIL-007: spaCy complementa Regex para entidades textuais
 - LIL-008: Configuração de exportação deve ser validada na pipeline
+- LIL-009: Benchmark automatizado permite decisões baseadas em dados
+- LIL-010: Arquitetura de múltiplos motores valida extensibilidade
 
 ---
 

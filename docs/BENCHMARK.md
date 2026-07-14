@@ -2,6 +2,55 @@
 
 **Data:** 2026-07-14 14:07
 **Engines testados:** 3
+**Status:** Automatizado
+
+---
+
+## Metodologia
+
+### Dataset
+
+Documentos PDF jurídicos brasileiros organizados por categoria:
+
+| Categoria | Documento | Descrição |
+|-----------|-----------|-----------|
+| jucesp | jucesp_simples.pdf | Registro de empresa na JUCESP |
+| tj | acordao_simples.pdf | Acórdão do Tribunal de Justiça |
+| contratos | contrato_consultoria.pdf | Contrato de prestação de serviços |
+| peticoes | peticao_simples.pdf | Petição inicial |
+| matriculas | matricula_simples.pdf | Certidão de matrícula |
+
+### Engines Testados
+
+| Engine | Tipo | Licença |
+|--------|------|---------|
+| PyMuPDF | Extração de texto nativa | AGPL-3.0 |
+| MarkItDown | Conversão de documentos | MIT |
+| Docling | Parser avançado | MIT |
+
+### Métricas
+
+**Gerais:**
+- Tempo de processamento (segundos)
+- Caracteres extraídos
+- Palavras
+- Linhas
+- Páginas detectadas
+- Títulos encontrados
+- Tabelas detectadas
+- Links preservados
+- Imagens detectadas
+- Densidade de texto
+
+**Jurídicas:**
+- Processos ( CNJ: XXXXXXX-XX.XXXX.X.XX.XXXX)
+- CPFs (XXX.XXX.XXX-XX)
+- CNPJs (XX.XXX.XXX/XXXX-XX)
+- Artigos (Art. X)
+- Datas (DD/MM/AAAA)
+- Valores (R$ X.XXX,XX)
+
+---
 
 ## Resumo
 
@@ -83,4 +132,38 @@
 
 - **Mais rápido:** PyMuPDF (0.032s)
 - **Mais caracteres:** Docling (6,599)
-- **Mais entidades jurídicas:** PyMuPDF
+- **Mais entidades jurídicas:** PyMuPDF (empate técnico)
+
+### Análise
+
+- **PyMuPDF** é 293x mais rápido que Docling
+- **Docling** extrai 3.4% mais caracteres
+- **Detecção de entidades jurídicas** é idêntica entre engines
+- **MarkItDown** não suporta PDFs (apenas DOCX/ODT/TXT/HTML)
+
+### Recomendação
+
+Para PDFs jurídicos brasileiros, **PyMuPDF** é a melhor escolha devido à velocidade e qualidade equivalente. Docling pode ser útil para documentos com layout muito complexo.
+
+---
+
+## Limitações
+
+1. Documentos de teste são simplificados (1-2 páginas)
+2. PDFs gerados programaticamente (não escaneados)
+3. Engines testados: apenas PyMuPDF, MarkItDown, Docling
+4. Métricas jurídicas baseadas em regex (podem ter falsos positivos)
+
+---
+
+## Como Executar
+
+```bash
+PYTHONPATH=. python scripts/run_benchmark.py
+```
+
+O relatório é gerado automaticamente em `docs/BENCHMARK.md`.
+
+---
+
+**Última atualização:** 2026-07-14

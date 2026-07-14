@@ -98,9 +98,16 @@ EraserID/
 ├── src/                        # Núcleo da aplicação
 │   ├── core/                   # Interfaces e modelos (puro)
 │   │   ├── interfaces/         # Protocols (Connector, Exporter, Workflow)
-│   │   ├── models/             # Dataclasses (DocumentResult, etc.)
+│   │   ├── models/             # Dataclasses (DocumentResult, AnonymizationState)
 │   │   ├── capabilities.py     # Capability Flag enum
 │   │   └── document_validator.py
+│   ├── engines/                # Motores de conversão
+│   │   ├── base.py             # ConversionEngine (interface)
+│   │   ├── pymupdf_engine.py   # Motor PDF
+│   │   ├── markitdown_engine.py # Motor DOCX/ODT/TXT/HTML
+│   │   ├── docling_engine.py   # Motor avançado (experimental)
+│   │   ├── mineru_engine.py    # Placeholder
+│   │   └── ocr_engine.py       # Placeholder
 │   ├── connectors/             # Conexões com fontes de processamento
 │   │   ├── local/              # PyMuPDF, MarkItDown, Regex, spaCy
 │   │   └── remote/             # Futuro
@@ -111,6 +118,7 @@ EraserID/
 │   ├── resolver/               # Resolução baseada em capabilities
 │   ├── policies/               # Regras de processamento
 │   ├── services/               # Orquestração (PipelineEngine, EventBus)
+│   ├── benchmark/              # Framework de benchmark
 │   └── config/                 # Configuração centralizada
 ├── ui/                         # Interface gráfica (MVVM)
 │   ├── app.py                  # Bootstrap
@@ -121,10 +129,13 @@ EraserID/
 │   ├── design_system/          # Tokens visuais
 │   └── resources/              # Assets
 ├── tests/                      # Testes
-│   ├── unit/                   # 105 testes unitários
-│   ├── integration/            # 5 testes de integração
-│   └── fixtures/               # Dados de teste
+│   ├── unit/                   # 154 testes unitários
+│   ├── integration/            # 8 testes de integração
+│   └── fixtures/               # Dados de teste (PDFs jurídicos)
 ├── docs/                       # Documentação
+├── scripts/                    # Scripts utilitários
+│   ├── run_benchmark.py        # Executa benchmark
+│   └── generate_pdfs.py        # Gera PDFs de teste
 ├── packaging/                  # Empacotamento
 │   ├── windows/                # PyInstaller
 │   ├── linux/                  # Atalho e instalação

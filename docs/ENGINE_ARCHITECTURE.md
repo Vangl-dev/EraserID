@@ -14,26 +14,16 @@ O EraserID utiliza uma arquitetura baseada em **motores de conversão** (`Conver
 
 ## Fluxo da Pipeline
 
-### Fluxo Anterior (Inconsistente)
-
-```
-Documento → Engine → Exportadores
-              ↑
-         Nunca passa por Regex/spaCy
-```
-
-### Fluxo Atual (Unificado)
-
 ```
 Documento
     ↓
-Conversão (PyMuPDF / MarkItDown)
+Conversão (PyMuPDF / MarkItDown / Docling)
     ↓
 Regex (CPF, CNPJ, Email, etc.)
     ↓
 spaCy (Nomes, Empresas, Locais)
     ↓
-Estado da Anonimização
+Validação (DocumentValidator)
     ↓
 Exportadores (MD, MD_anon, YAML)
 ```
@@ -46,7 +36,29 @@ O pipeline nunca gera `_anon.md` sem antes executar Regex + spaCy.
 
 ---
 
-## Componentes
+## Componentes Principais
+
+### ConversionEngine (Interface)
+
+Localização: `src/engines/base.py`
+
+```python
+class ConversionEngine(Protocol):
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def supported_formats(self) -> set[str]: ...
+
+    def convert(self, file_path: Path) -> DocumentResult: ...
+
+    def can_convert(self, file_path: Path) -> bool: ...
+```
+
+**Responsabilidades:**
+- Definir o contrato público para motores de conversão
+- Especificar formatos suportados
+- Produzir `DocumentResult` com conteúdo Markdown
 
 ### AnonymizationState (Enum)
 
@@ -54,29 +66,10 @@ Localização: `src/core/models/document.py`
 
 ```python
 class AnonymizationState(Enum):
-    NOT_REQUESTED = auto()      # Anonimização não solicitada
-    PROCESSED_NO_CHANGES = auto()  # Processada, sem entidades encontradas
-    PROCESSED_WITH_CHANGES = auto()  # Processada, entidades substituídas
-    FAILED = auto()            # Falha no processamento
-```
-
-### DocumentResult (Modelo)
-
-Localização: `src/core/models/document.py`
-
-```python
-@dataclass(frozen=True)
-class DocumentResult:
-    original_path: Path
-    content: str
-    metadata: dict[str, Any]
-    anonymization_state: AnonymizationState
-    mapping: dict[str, str] | None
-    metrics: ConversionMetrics | None
-
-    @property
-    def anonymized(self) -> bool:
-        return self.anonymization_state == AnonymizationState.PROCESSED_WITH_CHANGES
+    NOT_REQUESTED = auto()
+    PROCESSED_NO_CHANGES = auto()
+    PROCESSED_WITH_CHANGES = auto()
+    FAILED = auto()
 ```
 
 ### PipelineEngine (Orquestrador)
@@ -99,18 +92,17 @@ class PipelineEngine:
         return result
 ```
 
-**Responsabilidades:**
-- Orquestrar conversão + anonimização em sequência
-- Resolver connectors via CapabilityResolver
-- Gerenciar ciclo de vida (connect/disconnect)
-- Emitir eventos para UI
+---
 
-### Exporters (Simples)
+## Motores Implementados
 
-Os exportadores agora são simples:
-- Recebem `DocumentResult` com conteúdo já processado
-- Não decidem se documento foi anonimizado
-- Apenas salvam o conteúdo fornecido
+| Motor | Formatos | Biblioteca | Status | Velocidade |
+|-------|----------|------------|--------|------------|
+| `PyMuPDFEngine` | .pdf | PyMuPDF (fitz) | ✅ Principal | 0.032s |
+| `MarkItDownEngine` | .docx, .odt, .txt, .html | markitdown | ✅ Office | - |
+| `DoclingEngine` | .pdf, .docx, .html, .epub | docling | ✅ Opcional | 9.379s |
+| `MinerUEngine` | .pdf | MinerU | ⏳ Placeholder | - |
+| `OCREngine` | .pdf, .png, .jpg | Tesseract | ⏳ Placeholder | - |
 
 ---
 
@@ -151,7 +143,9 @@ class NovoEngine:
 connector_registry.register("novo", NovoEngine())
 ```
 
-O pipeline automaticamente usará o novo motor para conversão.
+### 3. Participar do benchmark
+
+O engine participa automaticamente do benchmark quando registrado.
 
 ---
 
@@ -162,11 +156,9 @@ O pipeline automaticamente usará o novo motor para conversão.
 **Status:** Aceita
 **Data:** 2026-07-14
 
-**Contexto:**
-O pipeline anterior permitia gerar `_anon.md` sem executar anonimização.
+**Contexto:** O pipeline anterior permitia gerar `_anon.md` sem executar anonimização.
 
-**Decisão:**
-Unificar conversão e anonimização em sequência dentro do PipelineEngine.
+**Decisão:** Unificar conversão e anonimização em sequência dentro do PipelineEngine.
 
 **Consequências:**
 - Toda exportação anonimizada passa por Regex + spaCy
@@ -178,198 +170,53 @@ Unificar conversão e anonimização em sequência dentro do PipelineEngine.
 **Status:** Aceita
 **Data:** 2026-07-14
 
-**Contexto:**
-O booleano `anonymized` era ambíguo.
+**Contexto:** O booleano `anonymized` era ambíguo.
 
-**Decisão:**
-Substituir por enum com 4 estados explícitos.
+**Decisão:** Substituir por enum com 4 estados explícitos.
 
 **Consequências:**
 - Sem ambiguidade sobre estado da anonimização
 - Código mais legível e manutenível
 
----
-
-**Última atualização:** 2026-07-14
-
----
-
-## Componentes
-
-### ConversionEngine (Interface)
-
-Localização: `src/engines/base.py`
-
-```python
-class ConversionEngine(Protocol):
-    @property
-    def name(self) -> str: ...
-
-    @property
-    def supported_formats(self) -> set[str]: ...
-
-    def convert(self, file_path: Path) -> DocumentResult: ...
-
-    def can_convert(self, file_path: Path) -> bool: ...
-```
-
-**Responsabilidades:**
-- Definir o contrato público para motores de conversão
-- Especificar formatos suportados
-- Produzir `DocumentResult` com conteúdo Markdown
-
-### EngineRegistry (Catálogo)
-
-Localização: `src/registries/engine_registry.py`
-
-```python
-class EngineRegistry:
-    def register(self, name: str, engine: ConversionEngine) -> None: ...
-    def get(self, name: str) -> ConversionEngine: ...
-    def list_all(self) -> dict[str, ConversionEngine]: ...
-    def find_for_file(self, file_path: Path) -> list[ConversionEngine]: ...
-    def list_formats(self) -> dict[str, set[str]]: ...
-```
-
-**Responsabilidades:**
-- Armazenar e listar motores disponíveis
-- Encontrar motores por arquivo
-- Listar formatos suportados
-
----
-
-## Motores Implementados
-
-| Motor | Formatos | Biblioteca | Status |
-|-------|----------|------------|--------|
-| `PyMuPDFEngine` | .pdf | PyMuPDF (fitz) | ✅ Implementado |
-| `MarkItDownEngine` | .docx, .odt, .txt, .html | markitdown | ✅ Implementado |
-| `MinerUEngine` | .pdf | MinerU | ⏳ Placeholder |
-| `OCREngine` | .pdf, .png, .jpg | Tesseract | ⏳ Placeholder |
-
----
-
-## Fluxo de Conversão
-
-```
-Arquivo de entrada
-       │
-       ▼
-EngineRegistry.find_for_file()
-       │
-       ▼
-ConversionEngine.convert()
-       │
-       ▼
-DocumentResult (content=Markdown)
-```
-
----
-
-## Como Adicionar um Novo Motor
-
-### 1. Criar o arquivo do motor
-
-```python
-# src/engines/novo_engine.py
-
-from pathlib import Path
-from src.core.models.document import DocumentResult
-
-
-class NovoEngine:
-    @property
-    def name(self) -> str:
-        return "NovoMotor"
-
-    @property
-    def supported_formats(self) -> set[str]:
-        return {".pdf", ".ext"}
-
-    def convert(self, file_path: Path) -> DocumentResult:
-        # Lógica de conversão
-        content = "..."
-        return DocumentResult(
-            original_path=file_path,
-            content=content,
-            metadata={"engine": self.name},
-        )
-
-    def can_convert(self, file_path: Path) -> bool:
-        return file_path.suffix.lower() in self.supported_formats
-```
-
-### 2. Registrar no `EngineRegistry`
-
-```python
-# Em ui/app.py ou módulo de bootstrap
-
-from src.engines.novo_engine import NovoEngine
-
-engine_registry = EngineRegistry()
-engine_registry.register("novo", NovoEngine())
-```
-
-### 3. Adicionar testes
-
-```python
-# tests/unit/test_novo_engine.py
-
-from src.engines.novo_engine import NovoEngine
-
-
-class TestNovoEngine:
-    def test_name(self):
-        engine = NovoEngine()
-        assert engine.name == "NovoMotor"
-
-    def test_supported_formats(self):
-        engine = NovoEngine()
-        assert ".pdf" in engine.supported_formats
-
-    def test_can_convert(self):
-        engine = NovoEngine()
-        assert engine.can_convert(Path("test.pdf")) is True
-```
-
----
-
-## Relação com Connectors
-
-A arquitetura atual possui duas abstrações complementares:
-
-| Abstração | Escopo | Uso |
-|-----------|--------|-----|
-| `Connector` | Qualquer fonte de processamento | Pipeline, Anonimização, OCR |
-| `ConversionEngine` | Especificamente conversão → Markdown | Motores de extração |
-
-**Connector** é mais amplo — inclui anonimização (`RegexConnector`, `SpacyConnector`).
-**ConversionEngine** é específico — foca em extrair texto e produzir Markdown.
-
-Os motores implementam **ambas** as interfaces quando necessário, permitindo:
-- Uso via `EngineRegistry` para workflows de conversão
-- Uso via `ConnectorRegistry` para pipelines que misturam conversão e anonimização
-
----
-
-## Decisões de Design
-
-### DECISION-015: ConversionEngine como Interface Separada
+### DECISION-017: Docling como Engine Opcional
 
 **Status:** Aceita
 **Data:** 2026-07-14
 
-**Contexto:**
-O `Connector` genérico serve para múltiplos propósitos (conversão, anonimização, OCR). Motores de conversão precisam de uma interface mais específica.
+**Contexto:** Necessidade de engine avançado para documentos complexos.
 
-**Decisão:**
-Criar `ConversionEngine` como interface dedicada a conversão de documentos para Markdown.
+**Decisão:** Integrar Docling como engine opcional, mantendo PyMuPDF como principal.
 
 **Consequências:**
-- Separação clara de responsabilidades
-- Interface mais enxuta para motores
-- Possibilidade de especialização futura
-- Compatibilidade com `Connector` existente
+- PyMuPDF permanece para velocidade (293x mais rápido)
+- Docling disponível para documentos que precisam de mais caracteres
+- Benchmark automatizado compara automaticamente
+
+---
+
+## Benchmark
+
+O benchmark é executado automaticamente via `scripts/run_benchmark.py`.
+
+### Métricas Coletadas
+
+- Tempo de processamento
+- Caracteres extraídos
+- Palavras
+- Linhas
+- Páginas detectadas
+- Títulos encontrados
+- Tabelas detectadas
+- Links preservados
+- Imagens detectadas
+- **Métricas jurídicas:** Processos, CPFs, CNPJs, Artigos, Datas, Valores
+
+### Resultados Atuais
+
+| Engine | Tempo | Caracteres | Processos | CPFs | CNPJs |
+|--------|-------|------------|-----------|------|-------|
+| PyMuPDF | 0.032s | 6,380 | 3 | 5 | 7 |
+| Docling | 9.379s | 6,599 | 3 | 5 | 7 |
 
 ---
 
