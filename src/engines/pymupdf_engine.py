@@ -1,10 +1,7 @@
-import time
 from pathlib import Path
 
-import fitz
-
 from src.core.capabilities import Capability
-from src.core.models.document import DocumentResult, ConversionMetrics
+from src.core.models.document import DocumentResult
 from src.connectors.local.pymupdf_connector import PyMuPDFConnector
 
 

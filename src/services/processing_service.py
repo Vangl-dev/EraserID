@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from src.core.models.document import DocumentResult
-from src.core.document_validator import DocumentValidator, DocumentQuality, ConversionQuality
+from src.core.document_validator import DocumentValidator, DocumentQuality
 from src.registries.workflow_registry import WorkflowRegistry
 from src.services.pipeline_engine import PipelineEngine
 from src.services.event_bus import EventBus, EventType
