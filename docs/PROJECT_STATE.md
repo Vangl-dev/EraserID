@@ -22,7 +22,7 @@ EraserID é uma ferramenta desktop para conversão e anonimização documental. 
 - [x] Detecção de 12+ tipos de entidade
 - [x] Exportação: Markdown, Markdown anonimizado, YAML
 - [x] Interface profissional com drag & drop
-- [x] 110 testes (100% passando)
+- [x] 146 testes (100% passando)
 - [x] Documentação de limitações
 - [x] Build automático Windows (GitHub Actions)
 - [x] Ambiente de desenvolvimento padronizado
@@ -51,11 +51,15 @@ EraserID é uma ferramenta desktop para conversão e anonimização documental. 
 ### Camadas
 
 ```
-UI (MVVM) → Services → Resolver → Connectors → Core
-                                       ↑
-                                    Policies
-                                       ↑
-                                    Registries
+UI (MVVM) → ProcessingService → PipelineEngine → Connectors → Core
+                                        ↓
+                                   Exporters
+```
+
+### Fluxo Unificado
+
+```
+Documento → Conversão → Regex → spaCy → Estado → Exportação
 ```
 
 ### Componentes Principais
@@ -63,12 +67,10 @@ UI (MVVM) → Services → Resolver → Connectors → Core
 | Camada | Componente | Responsabilidade |
 |--------|-----------|-----------------|
 | Core | interfaces/ | Protocols (Connector, Exporter, Workflow) |
-| Core | models/ | DocumentResult, ConversionMetrics |
+| Core | models/ | DocumentResult, AnonymizationState |
 | Core | capabilities.py | Capability Flag enum |
-| Core | document_validator.py | Validação + Classificação |
 | Connectors | local/ | PyMuPDF, MarkItDown, Regex, spaCy |
 | Exporters | exporters/ | Markdown, AnonymizedMarkdown, YAML |
-| Workflows | workflows/ | Conversion, Anonymization |
 | Registries | registries/ | Catálogos puros |
 | Resolver | resolver/ | CapabilityResolver |
 | Policies | policies/ | LocalPreference, RemoteProhibition |

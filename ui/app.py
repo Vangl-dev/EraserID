@@ -45,7 +45,7 @@ def create_services() -> ProcessingService:
 
     resolver = CapabilityResolver(connector_registry, policy_engine)
     event_bus = EventBus()
-    pipeline_engine = PipelineEngine(resolver, exporter_registry, event_bus)
+    pipeline_engine = PipelineEngine(connector_registry, resolver, exporter_registry, event_bus)
 
     return ProcessingService(pipeline_engine, workflow_registry, event_bus)
 

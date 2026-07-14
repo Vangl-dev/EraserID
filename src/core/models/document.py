@@ -1,6 +1,16 @@
 from dataclasses import dataclass, field
+from enum import Enum, auto
 from pathlib import Path
 from typing import Any
+
+
+class AnonymizationState(Enum):
+    """Estado da anonimização de um documento."""
+
+    NOT_REQUESTED = auto()
+    PROCESSED_NO_CHANGES = auto()
+    PROCESSED_WITH_CHANGES = auto()
+    FAILED = auto()
 
 
 @dataclass(frozen=True)
@@ -30,6 +40,10 @@ class DocumentResult:
     original_path: Path
     content: str
     metadata: dict[str, Any] = field(default_factory=dict)
-    anonymized: bool = False
+    anonymization_state: AnonymizationState = AnonymizationState.NOT_REQUESTED
     mapping: dict[str, str] | None = None
     metrics: ConversionMetrics | None = None
+
+    @property
+    def anonymized(self) -> bool:
+        return self.anonymization_state == AnonymizationState.PROCESSED_WITH_CHANGES

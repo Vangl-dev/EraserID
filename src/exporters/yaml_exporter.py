@@ -14,9 +14,9 @@ class YAMLExporter:
     def output_format(self) -> str:
         return "yml"
 
-    def export(self, document: DocumentResult, output_path: Path) -> Path:
+    def export(self, document: DocumentResult, output_path: Path) -> Path | None:
         if not document.mapping:
-            raise ValueError("Documento não possui mapeamento de anonimização")
+            return None
 
         output_path.mkdir(parents=True, exist_ok=True)
         destino = output_path / f"{document.original_path.stem}_mapa.yml"

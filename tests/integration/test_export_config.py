@@ -142,13 +142,13 @@ class TestExportConfiguration:
     def test_anonymized_created_without_entities(self, temp_dir):
         """Test that _anon.md is created even when document has no entities."""
         from src.exporters.markdown_exporter import AnonymizedMarkdownExporter
-        from src.core.models.document import DocumentResult
+        from src.core.models.document import DocumentResult, AnonymizationState
 
         exporter = AnonymizedMarkdownExporter()
         doc = DocumentResult(
             original_path=Path("test.txt"),
             content="Simple text without any sensitive data.",
-            anonymized=False,
+            anonymization_state=AnonymizationState.PROCESSED_NO_CHANGES,
             mapping=None,
         )
 
@@ -175,3 +175,81 @@ class TestExportConfiguration:
             )
 
         assert "exports" in str(exc_info.value)
+
+    def test_anonymized_with_entities(self, service, temp_dir):
+        """Test that anonymized markdown contains placeholders when entities exist."""
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": True, "anonymized": True, "yaml": True},
+            "output_path": temp_dir,
+        }
+
+        result = service.process_file(
+            Path("tests/fixtures/sample.txt"),
+            "conversion",
+            config,
+        )
+
+        anon_files = list(temp_dir.glob("*_anon.md"))
+        assert len(anon_files) == 1, "Anonymized file should be created"
+
+        yml_files = list(temp_dir.glob("*.yml"))
+        if result.mapping:
+            assert len(yml_files) == 1, "YAML mapping should be created"
+
+    def test_all_exports(self, service, temp_dir):
+        """Test that all export types work together."""
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": True, "anonymized": True, "yaml": True},
+            "output_path": temp_dir,
+        }
+
+        result = service.process_file(
+            Path("tests/fixtures/sample.txt"),
+            "conversion",
+            config,
+        )
+
+        md_files = [f for f in temp_dir.glob("*.md") if "_anon" not in f.name]
+        anon_files = list(temp_dir.glob("*_anon.md"))
+
+        assert len(md_files) == 1, "Original markdown should be created"
+        assert len(anon_files) == 1, "Anonymized markdown should be created"
+
+    def test_batch_processing(self, service, temp_dir):
+        """Test that batch processing works correctly."""
+        files = [
+            Path("tests/fixtures/sample.txt"),
+        ]
+
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": True, "anonymized": True},
+            "output_path": temp_dir,
+        }
+
+        results = service.process_batch(files, "conversion", config)
+
+        assert len(results) == len(files)
+        for result in results:
+            assert result.anonymization_state is not None
+
+    def test_anonymization_state_correct(self, service, temp_dir):
+        """Test that anonymization state is correctly set."""
+        from src.core.models.document import AnonymizationState
+
+        config = {
+            "workflow": "conversion",
+            "exports": {"markdown": True, "anonymized": True},
+            "output_path": temp_dir,
+        }
+
+        result = service.process_file(
+            Path("tests/fixtures/sample.txt"),
+            "conversion",
+            config,
+        )
+
+        assert isinstance(result.anonymization_state, AnonymizationState)
+        assert result.anonymization_state != AnonymizationState.NOT_REQUESTED

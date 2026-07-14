@@ -3,7 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from src.services.processing_service import ProcessingService
-from src.core.models.document import DocumentResult
+from src.core.models.document import DocumentResult, AnonymizationState
 
 
 class WorkerArquivo(QThread):
@@ -38,7 +38,7 @@ class WorkerArquivo(QThread):
         exports = self._config.get("exports", {})
         if exports.get("markdown", True):
             result["markdown"] = str(doc.original_path)
-        if exports.get("anonymized", True) and doc.anonymized:
+        if exports.get("anonymized", True) and doc.anonymization_state != AnonymizationState.NOT_REQUESTED:
             result["anon"] = str(doc.original_path)
         if exports.get("yaml", True) and doc.mapping:
             result["yaml"] = str(doc.original_path)

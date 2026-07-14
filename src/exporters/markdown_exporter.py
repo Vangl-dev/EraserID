@@ -35,22 +35,6 @@ class AnonymizedMarkdownExporter:
         return "md"
 
     def export(self, document: DocumentResult, output_path: Path) -> Path:
-        if document.anonymized and document.mapping:
-            content = self._apply_anonymization(
-                document.content, document.mapping
-            )
-        else:
-            content = document.content
-
         return self._adapter.save_anonymized(
-            content, document.original_path, output_path
+            document.content, document.original_path, output_path
         )
-
-    def _apply_anonymization(self, content: str, mapping: dict[str, str]) -> str:
-        import re
-
-        for placeholder, original in mapping.items():
-            pattern = re.compile(re.escape(original), re.IGNORECASE)
-            content = pattern.sub(f"[{placeholder}]", content)
-
-        return content

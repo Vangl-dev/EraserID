@@ -2,7 +2,7 @@ import pytest
 from pathlib import Path
 
 from src.exporters.yaml_exporter import YAMLExporter
-from src.core.models.document import DocumentResult
+from src.core.models.document import DocumentResult, AnonymizationState
 
 
 class TestYAMLExporter:
@@ -15,7 +15,7 @@ class TestYAMLExporter:
         return DocumentResult(
             original_path=Path("test.txt"),
             content="[CPF_001] é um documento",
-            anonymized=True,
+            anonymization_state=AnonymizationState.PROCESSED_WITH_CHANGES,
             mapping={"CPF_001": "123.456.789-00"},
         )
 
@@ -30,10 +30,10 @@ class TestYAMLExporter:
         assert result.exists()
         assert result.suffix == ".yml"
 
-    def test_export_raises_without_mapping(self, exporter, tmp_path):
+    def test_export_returns_none_without_mapping(self, exporter, tmp_path):
         doc = DocumentResult(
             original_path=Path("test.txt"),
             content="sem mapeamento",
         )
-        with pytest.raises(ValueError):
-            exporter.export(doc, tmp_path)
+        result = exporter.export(doc, tmp_path)
+        assert result is None

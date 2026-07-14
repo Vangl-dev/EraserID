@@ -1,14 +1,196 @@
 # Arquitetura de Motores de Conversão
 
 **Data:** 2026-07-14
-**Versão:** 1.1.0
-**Status:** Infraestrutura criada
+**Versão:** 1.2.1
+**Status:** Pipeline unificada
 
 ---
 
 ## Visão Geral
 
 O EraserID utiliza uma arquitetura baseada em **motores de conversão** (`ConversionEngine`) para extrair texto de documentos e produzir Markdown. Cada motor encapsula uma dependência tecnológica específica e pode ser substituído sem alterar o restante da aplicação.
+
+---
+
+## Fluxo da Pipeline
+
+### Fluxo Anterior (Inconsistente)
+
+```
+Documento → Engine → Exportadores
+              ↑
+         Nunca passa por Regex/spaCy
+```
+
+### Fluxo Atual (Unificado)
+
+```
+Documento
+    ↓
+Conversão (PyMuPDF / MarkItDown)
+    ↓
+Regex (CPF, CNPJ, Email, etc.)
+    ↓
+spaCy (Nomes, Empresas, Locais)
+    ↓
+Estado da Anonimização
+    ↓
+Exportadores (MD, MD_anon, YAML)
+```
+
+### Regra Fundamental
+
+**Toda exportação anonimizada passa obrigatoriamente pela etapa de anonimização.**
+
+O pipeline nunca gera `_anon.md` sem antes executar Regex + spaCy.
+
+---
+
+## Componentes
+
+### AnonymizationState (Enum)
+
+Localização: `src/core/models/document.py`
+
+```python
+class AnonymizationState(Enum):
+    NOT_REQUESTED = auto()      # Anonimização não solicitada
+    PROCESSED_NO_CHANGES = auto()  # Processada, sem entidades encontradas
+    PROCESSED_WITH_CHANGES = auto()  # Processada, entidades substituídas
+    FAILED = auto()            # Falha no processamento
+```
+
+### DocumentResult (Modelo)
+
+Localização: `src/core/models/document.py`
+
+```python
+@dataclass(frozen=True)
+class DocumentResult:
+    original_path: Path
+    content: str
+    metadata: dict[str, Any]
+    anonymization_state: AnonymizationState
+    mapping: dict[str, str] | None
+    metrics: ConversionMetrics | None
+
+    @property
+    def anonymized(self) -> bool:
+        return self.anonymization_state == AnonymizationState.PROCESSED_WITH_CHANGES
+```
+
+### PipelineEngine (Orquestrador)
+
+Localização: `src/services/pipeline_engine.py`
+
+```python
+class PipelineEngine:
+    def execute(self, workflow, file_path, config) -> DocumentResult:
+        # 1. Conversão
+        result = self._run_conversion(file_path)
+
+        # 2. Anonimização (se solicitada)
+        if config["exports"].get("anonymized", False):
+            result = self._run_anonymization(result)
+
+        # 3. Exportação
+        self._export(result, config)
+
+        return result
+```
+
+**Responsabilidades:**
+- Orquestrar conversão + anonimização em sequência
+- Resolver connectors via CapabilityResolver
+- Gerenciar ciclo de vida (connect/disconnect)
+- Emitir eventos para UI
+
+### Exporters (Simples)
+
+Os exportadores agora são simples:
+- Recebem `DocumentResult` com conteúdo já processado
+- Não decidem se documento foi anonimizado
+- Apenas salvam o conteúdo fornecido
+
+---
+
+## Como Adicionar um Novo Motor
+
+### 1. Criar o engine
+
+```python
+# src/engines/novo_engine.py
+from pathlib import Path
+from src.core.models.document import DocumentResult
+
+class NovoEngine:
+    @property
+    def name(self) -> str:
+        return "NovoMotor"
+
+    @property
+    def supported_formats(self) -> set[str]:
+        return {".pdf"}
+
+    def convert(self, file_path: Path) -> DocumentResult:
+        content = "..."
+        return DocumentResult(
+            original_path=file_path,
+            content=content,
+            metadata={"engine": self.name},
+        )
+
+    def can_convert(self, file_path: Path) -> bool:
+        return file_path.suffix.lower() in self.supported_formats
+```
+
+### 2. Registrar como connector
+
+```python
+# Em ui/app.py
+connector_registry.register("novo", NovoEngine())
+```
+
+O pipeline automaticamente usará o novo motor para conversão.
+
+---
+
+## Decisões de Design
+
+### DECISION-015: Pipeline Unificada
+
+**Status:** Aceita
+**Data:** 2026-07-14
+
+**Contexto:**
+O pipeline anterior permitia gerar `_anon.md` sem executar anonimização.
+
+**Decisão:**
+Unificar conversão e anonimização em sequência dentro do PipelineEngine.
+
+**Consequências:**
+- Toda exportação anonimizada passa por Regex + spaCy
+- Exportadores são simplificados (apenas salvam)
+- Estado explícito via AnonymizationState
+
+### DECISION-016: AnonymizationState Enum
+
+**Status:** Aceita
+**Data:** 2026-07-14
+
+**Contexto:**
+O booleano `anonymized` era ambíguo.
+
+**Decisão:**
+Substituir por enum com 4 estados explícitos.
+
+**Consequências:**
+- Sem ambiguidade sobre estado da anonimização
+- Código mais legível e manutenível
+
+---
+
+**Última atualização:** 2026-07-14
 
 ---
 

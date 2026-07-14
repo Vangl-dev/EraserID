@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.core.capabilities import Capability
-from src.core.models.document import DocumentResult
+from src.core.models.document import DocumentResult, AnonymizationState
 
 
 @dataclass
@@ -50,12 +50,18 @@ class RegexConnector:
         content = kwargs.get("content", "")
         texto, mapa, stats = self._anonimizar(content)
 
+        state = (
+            AnonymizationState.PROCESSED_WITH_CHANGES
+            if mapa
+            else AnonymizationState.PROCESSED_NO_CHANGES
+        )
+
         return DocumentResult(
             original_path=file_path,
             content=texto,
             metadata={"connector": self.name, "anonymization_stats": stats.to_dict()},
-            anonymized=True,
-            mapping=mapa,
+            anonymization_state=state,
+            mapping=mapa if mapa else None,
         )
 
     def can_process(self, file_path: Path) -> bool:
@@ -155,11 +161,17 @@ class SpacyConnector:
                     "available": False,
                     "message": "spaCy model not available. Using regex only.",
                 },
-                anonymized=False,
-                mapping=mapa,
+                anonymization_state=AnonymizationState.NOT_REQUESTED,
+                mapping=mapa if mapa else None,
             )
 
         texto, spacy_mapa, stats = self._anonimizar_spacy(content, mapa)
+
+        state = (
+            AnonymizationState.PROCESSED_WITH_CHANGES
+            if len(spacy_mapa) > len(mapa)
+            else AnonymizationState.PROCESSED_NO_CHANGES
+        )
 
         return DocumentResult(
             original_path=file_path,
@@ -169,8 +181,8 @@ class SpacyConnector:
                 "available": True,
                 "anonymization_stats": stats.to_dict(),
             },
-            anonymized=True,
-            mapping=spacy_mapa,
+            anonymization_state=state,
+            mapping=spacy_mapa if spacy_mapa else None,
         )
 
     def can_process(self, file_path: Path) -> bool:

@@ -5,6 +5,29 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.2.1] - 2026-07-14
+
+Sprint 1.2.1 — Unificação da Pipeline de Conversão e Anonimização.
+
+### Arquitetura
+
+- Pipeline unificada: Conversão → Regex → spaCy → Exportação
+- `AnonymizationState` enum substitui booleano `anonymized`
+- `PipelineEngine` orquestra conversão + anonimização em sequência
+- Exportadores simplificados (apenas salvam conteúdo processado)
+
+### Correções
+
+- `AnonymizedMarkdownExporter` não aplica mais anonimização internamente
+- `YAMLExporter` retorna `None` quando não há mapping (não lança exceção)
+
+### Testes
+
+- 146 testes (100% passando)
+- Novos testes de integração: pipeline unificada, estados de anonimização
+
+---
+
 ## [1.1.0] - 2026-07-14
 
 Sprint 1.1.0 — Arquitetura de Motores de Conversão.
