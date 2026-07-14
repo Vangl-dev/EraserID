@@ -5,6 +5,29 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] - 2026-07-14
+
+Sprint 1.1.0 — Arquitetura de Motores de Conversão.
+
+### Arquitetura
+
+- Interface `ConversionEngine` criada (`src/engines/base.py`)
+- `PyMuPDFEngine` implementado via delegação ao `PyMuPDFConnector`
+- `MarkItDownEngine` implementado via delegação ao `MarkItDownConnector`
+- `EngineRegistry` criado para gerenciar motores de conversão
+- Placeholders: `MinerUEngine`, `OCREngine`
+
+### Testes
+
+- 28 novos testes para engines e registry
+- 139 testes totais (134 passando, 5 falhas pré-existentes do spaCy)
+
+### Documentação
+
+- `docs/ENGINE_ARCHITECTURE.md` — guia de arquitetura dos motores
+
+---
+
 ## [1.0.1] - 2026-07-14
 
 Sprint 1.0.1 — Consolidação da Release.
