@@ -1,8 +1,8 @@
 # Arquitetura de Motores de Conversão
 
 **Data:** 2026-07-14
-**Versão:** 1.2.1
-**Status:** Pipeline unificada
+**Versão:** 2.0.0
+**Status:** Docling integrado experimentalmente
 
 ---
 

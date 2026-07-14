@@ -5,6 +5,28 @@ Todas as alterações notáveis neste projeto serão documentadas neste arquivo.
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [2.0.0] - 2026-07-14
+
+Sprint 3.0.0 — Integração Experimental do Docling.
+
+### Engines
+
+- `DoclingEngine` integrado (`src/engines/docling_engine.py`)
+- Benchmark automático com 3 engines: PyMuPDF, MarkItDown, Docling
+- Métricas jurídicas: processos, CPFs, CNPJs, artigos, datas, valores
+
+### Benchmark Resultados
+
+- PyMuPDF: 0.032s, 6,380 caracteres — MAIS RÁPIDO
+- Docling: 9.379s, 6,599 caracteres — MAIS CARACTERES
+- Detecção de entidades: idêntica entre engines
+
+### Testes
+
+- 162 testes (100% passando)
+
+---
+
 ## [1.2.1] - 2026-07-14
 
 Sprint 1.2.1 — Unificação da Pipeline de Conversão e Anonimização.

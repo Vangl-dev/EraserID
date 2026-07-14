@@ -17,6 +17,17 @@ def main():
     runner.register_engine(PyMuPDFConnector())
     runner.register_engine(MarkItDownConnector())
 
+    try:
+        from src.engines.docling_engine import DoclingEngine
+        docling = DoclingEngine()
+        if docling.connect():
+            runner.register_engine(docling)
+            print("Docling registrado com sucesso")
+        else:
+            print("Docling não disponível")
+    except ImportError:
+        print("Docling não instalado")
+
     print("Executando benchmark com PDFs...")
     results = runner.run()
 
