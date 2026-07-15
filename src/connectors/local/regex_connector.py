@@ -1,9 +1,18 @@
+import logging
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.core.capabilities import Capability
 from src.core.models.document import DocumentResult, AnonymizationState
+
+DEBUG_ENABLED = os.environ.get("ERASERID_DEBUG_ANONYMIZATION", "").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+logger = logging.getLogger("eraserid.anonymization")
 
 
 @dataclass
@@ -50,7 +59,24 @@ class RegexConnector:
 
     def process(self, file_path: Path, **kwargs) -> DocumentResult:
         content = kwargs.get("content", "")
+
+        if DEBUG_ENABLED:
+            logger.debug(
+                "[RegexConnector] Recebido: %d chars, preview: %.200s...",
+                len(content),
+                content[:200],
+            )
+
         texto, mapa, stats = self._anonimizar(content)
+
+        if DEBUG_ENABLED:
+            logger.debug(
+                "[RegexConnector] Resultado: %d substituições, entidades: %s",
+                stats.total_replacements,
+                stats.categories_found,
+            )
+            for chave, valor in mapa.items():
+                logger.debug("[RegexConnector]   %s -> %s", chave, valor)
 
         state = (
             AnonymizationState.PROCESSED_WITH_CHANGES
@@ -157,7 +183,16 @@ class SpacyConnector:
         content = kwargs.get("content", "")
         mapa = kwargs.get("mapping", {})
 
+        if DEBUG_ENABLED:
+            logger.debug(
+                "[SpacyConnector] Recebido: %d chars, mapping com %d chaves",
+                len(content),
+                len(mapa),
+            )
+
         if not self._available or not self._nlp:
+            if DEBUG_ENABLED:
+                logger.debug("[SpacyConnector] spaCy não disponível, ignorando")
             return DocumentResult(
                 original_path=file_path,
                 content=content,
@@ -171,6 +206,13 @@ class SpacyConnector:
             )
 
         texto, spacy_mapa, stats = self._anonimizar_spacy(content, mapa)
+
+        if DEBUG_ENABLED:
+            logger.debug(
+                "[SpacyConnector] Resultado: %d substituições novas, entidades: %s",
+                stats.total_replacements,
+                stats.categories_found,
+            )
 
         state = (
             AnonymizationState.PROCESSED_WITH_CHANGES
@@ -203,6 +245,15 @@ class SpacyConnector:
         stats = AnonymizationStats()
 
         doc = self._nlp(texto)
+
+        if DEBUG_ENABLED:
+            all_ents = [(ent.text, ent.label_) for ent in doc.ents]
+            logger.debug(
+                "[SpacyConnector] Entidades spaCy detectadas: %d total",
+                len(all_ents),
+            )
+            for text, label in all_ents:
+                logger.debug("[SpacyConnector]   %s [%s]", text, label)
 
         spacy_to_prefix = {
             "PER": "PESSOA",
@@ -258,6 +309,9 @@ class SpacyConnector:
                     contador[prefix] = max(contador.get(prefix, 0), int(num))
 
         replacements = []
+        accepted = []
+        discarded = []
+
         for ent in doc.ents:
             if ent.label_ in spacy_to_prefix:
                 prefix = spacy_to_prefix[ent.label_]
@@ -267,9 +321,11 @@ class SpacyConnector:
                 text_to_replace = ent.text.strip()
 
                 if text_to_replace in excluded_words or len(text_to_replace) <= 2:
+                    discarded.append((text_to_replace, ent.label_, "excluded_or_short"))
                     continue
 
                 if text_to_replace.upper() in excluded_words:
+                    discarded.append((text_to_replace, ent.label_, "excluded_upper"))
                     continue
 
                 already_replaced = False
@@ -281,7 +337,11 @@ class SpacyConnector:
                         already_replaced = True
                         break
 
-                if not already_replaced and len(text_to_replace) > 2:
+                if already_replaced:
+                    discarded.append((text_to_replace, ent.label_, "already_replaced"))
+                    continue
+
+                if len(text_to_replace) > 2:
                     contador[prefix] += 1
                     chave = f"{prefix}_{contador[prefix]:03d}"
                     mapa[chave] = text_to_replace
@@ -292,6 +352,22 @@ class SpacyConnector:
                     if prefix not in stats.entities_found:
                         stats.entities_found.append(prefix)
                     replacements.append((ent.start_char, ent.end_char, f"[{chave}]"))
+                    accepted.append((text_to_replace, ent.label_, chave))
+
+        if DEBUG_ENABLED:
+            logger.debug(
+                "[SpacyConnector] Aceitas: %d, Descartadas: %d",
+                len(accepted),
+                len(discarded),
+            )
+            for text, label, key in accepted:
+                logger.debug(
+                    "[SpacyConnector]   ACEITA: %s [%s] -> %s", text, label, key
+                )
+            for text, label, reason in discarded:
+                logger.debug(
+                    "[SpacyConnector]   DESCARTADA: %s [%s] (%s)", text, label, reason
+                )
 
         replacements.sort(key=lambda x: x[0], reverse=True)
         for start, end, replacement in replacements:

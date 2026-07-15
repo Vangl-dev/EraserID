@@ -1,3 +1,5 @@
+import logging
+import os
 from pathlib import Path
 
 from src.core.interfaces.workflow import Workflow
@@ -7,6 +9,13 @@ from src.resolver.capability_resolver import CapabilityResolver
 from src.registries.connector_registry import ConnectorRegistry
 from src.registries.exporter_registry import ExporterRegistry
 from src.services.event_bus import EventBus, EventType
+
+DEBUG_ENABLED = os.environ.get("ERASERID_DEBUG_ANONYMIZATION", "").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+logger = logging.getLogger("eraserid.pipeline")
 
 
 class PipelineEngine:
@@ -75,7 +84,11 @@ class PipelineEngine:
             result = connector.process(file_path)
             self._events.emit(
                 EventType.DOCUMENT_PROCESSED,
-                {"file": file_path.name, "connector": connector.name, "step": "conversion"},
+                {
+                    "file": file_path.name,
+                    "connector": connector.name,
+                    "step": "conversion",
+                },
                 source="PipelineEngine",
             )
             return result
@@ -84,6 +97,17 @@ class PipelineEngine:
 
     def _run_anonymization(self, result: DocumentResult) -> DocumentResult:
         anonymizers = self._connectors.list_by_capability(Capability.ANONYMIZATION)
+
+        if DEBUG_ENABLED:
+            logger.debug(
+                "[Pipeline] Iniciando anonimização com %d connectors",
+                len(anonymizers),
+            )
+            logger.debug(
+                "[Pipeline] Texto entrada: %d chars, preview: %.200s...",
+                len(result.content),
+                result.content[:200],
+            )
 
         if not anonymizers:
             return DocumentResult(
@@ -98,6 +122,8 @@ class PipelineEngine:
         current = result
 
         for anonymizer in anonymizers:
+            if DEBUG_ENABLED:
+                logger.debug("[Pipeline] Executando: %s", anonymizer.name)
             anonymizer.connect()
             try:
                 current = anonymizer.process(
@@ -116,6 +142,13 @@ class PipelineEngine:
                 )
             finally:
                 anonymizer.disconnect()
+
+        if DEBUG_ENABLED:
+            logger.debug(
+                "[Pipeline] Anonimização concluída: %d chars, mapping com %d chaves",
+                len(current.content),
+                len(current.mapping) if current.mapping else 0,
+            )
 
         return current
 
