@@ -21,6 +21,11 @@ from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Any
 
+# Adicionar o diretório raiz ao path para importar src
+project_root = Path(__file__).parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
 
 # ──────────────────────────────────────────────────────────────
 # Data Classes
