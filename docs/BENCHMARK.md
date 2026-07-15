@@ -84,3 +84,65 @@
 - **Mais rápido:** PyMuPDF (0.004s)
 - **Mais caracteres:** Docling (6,599)
 - **Mais entidades jurídicas:** PyMuPDF
+
+---
+
+## Ferramenta de Comparação
+
+O EraserID possui uma ferramenta interna para comparar resultados
+de diferentes engines em um único documento.
+
+### Uso
+
+```bash
+# Comparar todas as engines disponíveis
+python scripts/compare_engines.py documento.pdf
+
+# Comparar engines específicas
+python scripts/compare_engines.py documento.pdf --engines pymupdf,docling
+
+# Definir diretório de saída
+python scripts/compare_engines.py documento.pdf --output minha_comparacao/
+```
+
+### Saída Gerada
+
+A ferramenta cria uma pasta com:
+
+```
+comparison/
+└── nome_documento/
+    ├── pymupdf.md          # Markdown gerado pelo PyMuPDF
+    ├── docling.md          # Markdown gerado pelo Docling
+    ├── benchmark.json      # Métricas completas em JSON
+    └── REPORT.md           # Relatório comparativo em Markdown
+```
+
+### Métricas Comparadas
+
+| Métrica | Descrição |
+|---------|-----------|
+| Tempo | Tempo de conversão em segundos |
+| Caracteres | Total de caracteres extraídos |
+| Palavras | Total de palavras |
+| Processos CNJ | Números de processo detectados |
+| CPFs | CPFs detectados |
+| CNPJs | CNPJs detectados |
+| Artigos | Referências a artigos (Art. X) |
+| Datas | Datas no formato DD/MM/AAAA |
+| Valores | Valores monetários (R$) |
+| Títulos | Títulos Markdown (h1-h6) |
+| Tabelas | Tabelas detectadas |
+| Linhas | Total de linhas |
+
+### Diferenças
+
+Quando há dois ou mais engines bem-sucedidos, a ferramenta mostra:
+- Quantidade de linhas diferentes
+- Percentual de diferença
+- Se os conteúdos são idênticos
+
+### Nota
+
+Esta ferramenta é apenas para desenvolvimento.
+Não integrar à interface do EraserID.
