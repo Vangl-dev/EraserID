@@ -26,7 +26,10 @@ class TestEventBus:
 
     def test_unsubscribe(self, bus):
         received = []
-        handler = lambda e: received.append(e)
+
+        def handler(e):
+            received.append(e)
+
         bus.subscribe(EventType.PROGRESS_UPDATED, handler)
         bus.unsubscribe(EventType.PROGRESS_UPDATED, handler)
         bus.emit(EventType.PROGRESS_UPDATED, {"current": 1})

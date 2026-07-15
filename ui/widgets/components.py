@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
 )
 from PySide6.QtCore import Qt, QPropertyAnimation, QEasingCurve
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QColor
 
 from ui.design_system.spacing import (
     CARD_RADIUS, CARD_PADDING, BUTTON_HEIGHT, BUTTON_RADIUS, SPACING_M,
@@ -309,7 +309,6 @@ class DetailsWidget(CardWidget):
 class ResultsTableWidget(CardWidget):
     def __init__(self):
         super().__init__(title="Resultados da Conversão")
-        from PySide6.QtGui import QColor
 
         self.table = QTableWidget()
         self.table.setColumnCount(4)

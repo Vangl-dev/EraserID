@@ -25,7 +25,7 @@ class TestExportConfiguration:
             "output_path": temp_dir,
         }
 
-        result = service.process_file(
+        service.process_file(
             Path("tests/fixtures/sample.txt"),
             "conversion",
             config,
@@ -42,7 +42,7 @@ class TestExportConfiguration:
 
         regex = RegexConnector()
         test_content = "CPF: 123.456.789-00, Email: test@test.com"
-        regex_result = regex.process(
+        regex.process(
             Path("test.txt"),
             content=test_content,
         )
@@ -69,7 +69,7 @@ class TestExportConfiguration:
 
         regex = RegexConnector()
         test_content = "CPF: 123.456.789-00, Email: test@test.com"
-        regex_result = regex.process(
+        regex.process(
             Path("test.txt"),
             content=test_content,
         )
@@ -103,7 +103,7 @@ class TestExportConfiguration:
             "output_path": temp_dir,
         }
 
-        result = service.process_file(
+        service.process_file(
             Path("tests/fixtures/sample.txt"),
             "conversion",
             config,
@@ -126,7 +126,7 @@ class TestExportConfiguration:
             "output_path": temp_dir,
         }
 
-        result = service.process_file(
+        service.process_file(
             Path("tests/fixtures/sample.txt"),
             "conversion",
             config,
@@ -205,7 +205,7 @@ class TestExportConfiguration:
             "output_path": temp_dir,
         }
 
-        result = service.process_file(
+        service.process_file(
             Path("tests/fixtures/sample.txt"),
             "conversion",
             config,

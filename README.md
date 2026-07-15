@@ -7,8 +7,11 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 ## Funcionalidades
 
 - Conversão automática para Markdown
-- Anonimização híbrida (Regex + spaCy NER)
+- Anonimização híbrida (Regex + spaCy NER + LegalContextRecognizer)
 - Detecção de: CPF, CNPJ, e-mail, telefone, processo, RG, OAB, placas, nomes, endereços, empresas
+- LegalContextRecognizer: 19 padrões jurídicos (Sr., Dr., Autor, Réu, etc.)
+- QualityEvaluator: métricas de qualidade automáticas
+- ValidationEngine: parecer de segurança para envio a IA
 - Processamento individual ou em lote
 - Drag & Drop nativo
 - Cópia direta para área de transferência
@@ -31,6 +34,8 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 - Markdown original
 - Markdown anonimizado
 - YAML com mapeamento das substituições
+- quality.json (métricas de qualidade)
+- validation.json (parecer de segurança)
 
 ## Anonimização
 
@@ -49,6 +54,24 @@ O EraserID utiliza um sistema de anonimização híbrida:
 - Empresas e organizações
 - Endereços e localidades
 - Cidades e estados
+
+### LegalContextRecognizer (regras jurídicas)
+- Títulos de tratamento (Sr., Sra., Dr., Dra.)
+- Partes processuais (Autor, Réu, Reclamante)
+- Inventário (Inventariante, Outorgante)
+- Testemunhas e depoentes
+- Advogados e magistrados
+
+### Validação de Segurança
+
+O ValidationEngine classifica o documento em 4 níveis:
+
+| Nível | Score | Significado |
+|-------|-------|-------------|
+| VERDE | 90-100 | Documento aparentemente seguro |
+| AMARELO | 70-89 | Pequenas entidades remanescentes |
+| LARANJA | 50-69 | Diversas entidades sensíveis |
+| VERMELHO | 0-49 | NÃO recomendado para envio |
 
 ### Vantagens
 - Funciona 100% offline

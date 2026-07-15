@@ -5,73 +5,53 @@
 | Campo | Valor |
 |-------|-------|
 | **Projeto** | EraserID |
-| **Versão** | 2.0.0 |
-| **Status** | Release Estável — Arquitetura Consolidada |
+| **Versão** | 3.0.0 |
+| **Status** | Core Estabilizado — Pós-Validação em Produção |
 | **Data Início** | 2025-01-01 |
-| **Última Atualização** | 2026-07-14 |
+| **Última Atualização** | 2026-07-15 |
 | **Responsável** | VanglDev |
 
 ## Contexto Atual
 
-EraserID é uma ferramenta desktop para conversão e anonimização documental. Versão 2.0.0 com arquitetura de múltiplos motores consolidada, pipeline unificada e benchmark automatizado.
+EraserID é uma ferramenta desktop para conversão e anonimização documental. Versão 3.0.0 com núcleo estabilizado, validação de segurança para IA, e framework de qualidade.
 
-### v2.0.0 — Concluída
+### v3.0.0 — Estabilizada
 
 - [x] Conversão para Markdown (PDF, DOCX, ODT, TXT, HTML)
-- [x] Anonimização híbrida (Regex + spaCy NER)
+- [x] Anonimização híbrida (Regex + spaCy + LegalContextRecognizer)
 - [x] Detecção de 12+ tipos de entidade
+- [x] LegalContextRecognizer para regras jurídicas
 - [x] Exportação: Markdown, Markdown anonimizado, YAML
 - [x] Interface profissional com drag & drop
-- [x] 162 testes (100% passando)
+- [x] 305 testes (100% passando)
 - [x] Arquitetura de múltiplos motores
-- [x] Pipeline unificada (Conversão → Regex → spaCy → Exportação)
-- [x] Docling integrado experimentalmente
+- [x] Pipeline unificada (Conversão → Regex → spaCy → LegalContext → Exportação)
 - [x] Benchmark automatizado com métricas jurídicas
+- [x] Comparador de Engines
+- [x] Laboratório de Casos Reais
+- [x] Sistema de Avaliação da Qualidade
+- [x] Validation Engine para IA
+- [x] Instrumentação DEBUG para anonimização
 - [x] Build automático Windows (GitHub Actions)
-- [x] Ambiente de desenvolvimento padronizado
 
-### v2.1.0 — Planejada
-
-#### Motores de Conversão
-- [ ] MinerU integrado (se viável)
-- [ ] OCR opcional (Tesseract)
-- [ ] Fallback automático entre engines
-
-#### Melhorias na Anonimização
-- [ ] Perfis de anonimização (Jurídico, Médico, etc.)
-- [ ] Redução de falsos positivos
-- [ ] Classificação de qualidade avançada
-
-#### Funcionalidades Adicionais
-- [ ] Histórico de processamento
-
-### O que está bloqueado
-- Nenhum bloqueio identificado
-
-## Arquitetura
-
-### Camadas
+### Fluxo Completo
 
 ```
-UI (MVVM) → ProcessingService → PipelineEngine → Connectors → Core
-                                        ↓
-                                   Exporters
-```
-
-### Fluxo Unificado
-
-```
-Documento
+Documento (PDF)
     ↓
-Conversão (PyMuPDF / MarkItDown / Docling)
+[Engine] → Markdown
     ↓
-Regex (CPF, CNPJ, Email, etc.)
+[Regex] → Anonimização de dados estruturados
     ↓
-spaCy (Nomes, Empresas, Locais)
+[spaCy] → Anonimização de entidades nomeadas
     ↓
-Validação (DocumentValidator)
+[LegalContextRecognizer] → Complemento jurídico
     ↓
-Exportadores (MD, MD_anon, YAML)
+[Exportadores] → Arquivos de saída
+    ↓
+[QualityEvaluator] → Métricas de qualidade
+    ↓
+[ValidationEngine] → Parecer de segurança
 ```
 
 ### Componentes Principais
@@ -80,25 +60,24 @@ Exportadores (MD, MD_anon, YAML)
 |--------|-----------|-----------------|
 | Core | interfaces/ | Protocols (Connector, Exporter, Workflow) |
 | Core | models/ | DocumentResult, AnonymizationState |
-| Core | capabilities.py | Capability Flag enum |
-| Engines | engines/ | ConversionEngine, PyMuPDF, MarkItDown, Docling |
-| Connectors | local/ | Regex, spaCy (anonimização) |
-| Exporters | exporters/ | Markdown, AnonymizedMarkdown, YAML |
+| Engines | engines/ | PyMuPDF, MarkItDown, Docling |
+| Connectors | local/ | Regex, spaCy, LegalContextRecognizer |
+| Exporters | src/exporters/ | Markdown, AnonymizedMarkdown, YAML |
 | Registries | registries/ | Catálogos puros |
-| Resolver | resolver/ | CapabilityResolver |
-| Policies | policies/ | LocalPreference, RemoteProhibition |
 | Services | services/ | PipelineEngine, ProcessingService, EventBus |
+| Quality | quality/ | QualityEvaluator, métricas de qualidade |
+| Validation | validation/ | ValidationEngine, parecer de segurança |
 | Benchmark | benchmark/ | Runner, Metrics, Report |
 
 ## Métricas
 
 | Métrica | Valor | Meta |
 |---------|-------|------|
-| Testes Totais | 162 | - |
-| Testes Passando | 162/162 | 100% |
-| Cobertura de Testes | 85% | 80% |
+| Testes Totais | 305 | - |
+| Testes Passando | 305/305 | 100% |
 | Engines Integrados | 3 | - |
-| Entidades Detectadas | 12+ | - |
+| Tipos de Entidade | 12+ | - |
+| Padrões Jurídicos | 19 | - |
 
 ## Engines de Conversão
 
@@ -107,60 +86,59 @@ Exportadores (MD, MD_anon, YAML)
 | PyMuPDF | ✅ Principal | 0.032s | 6,380 |
 | Docling | ✅ Opcional | 9.379s | 6,599 |
 | MarkItDown | ✅ Office | - | - |
-| MinerU | ⏳ Placeholder | - | - |
-| OCR | ⏳ Placeholder | - | - |
 
-## Funcionalidades Entregues
+## Módulos de Validação
 
-| Funcionalidade | Status |
-|----------------|--------|
-| Conversão para Markdown | ✅ |
-| Anonimização Regex (CPF, CNPJ, etc.) | ✅ |
-| Anonimização spaCy (Nomes, Empresas, Locais) | ✅ |
-| Exportação Markdown original | ✅ |
-| Exportação Markdown anonimizado | ✅ |
-| Exportação YAML | ✅ |
-| Drag & Drop | ✅ |
-| Processamento em lote | ✅ |
-| Persistência de configurações | ✅ |
-| Mensagens de erro amigáveis | ✅ |
-| Classificação de qualidade | ✅ |
-| Métricas de conversão | ✅ |
-| Pipeline unificada | ✅ |
-| Benchmark automatizado | ✅ |
-| Métricas jurídicas | ✅ |
+| Módulo | Função |
+|--------|--------|
+| QualityEvaluator | Calcula métricas de qualidade (conversão, anonimização, NER) |
+| ValidationEngine | Gera parecer de segurança para envio a IA |
+| LegalContextRecognizer | Detecta entidades por contexto jurídico |
+
+## Saída Padrão
+
+Após cada processamento:
+
+```
+output/
+├── documento.md              # Markdown original
+├── documento_anon.md         # Markdown anonimizado
+├── documento.yaml            # Mapping de anonimização
+├── documento_quality.json    # Relatório de qualidade
+└── documento_validation.json # Parecer de segurança
+```
+
+## Níveis de Validação
+
+| Nível | Score | Significado |
+|-------|-------|-------------|
+| VERDE | 90-100 | Documento aparentemente seguro |
+| AMARELO | 70-89 | Pequenas entidades remanescentes |
+| LARANJA | 50-69 | Diversas entidades sensíveis |
+| VERMELHO | 0-49 | NÃO recomendado para envio |
 
 ## Limitações Conhecidas
 
-Ver `docs/LIMITACOES.md` para lista completa.
+1. **NER limitado:** spaCy `pt_core_news_sm` tem recall baixo para nomes em textos jurídicos
+2. **PDFs escaneados:** Requerem OCR (não implementado)
+3. **Documentos complexos:** Layout multi-coluna pode gerar Markdown com baixa qualidade
+4. **Revisão humana:** ValidationEngine é auxílio, não substitui revisão manual
+5. **Legacy code:** Módulos `converters/`, `processors/`, `anonymizer/`, `exporters/` preservados mas não utilizados
 
-Resumo:
-- PDFs baseados em imagem exigem OCR
-- PDFs altamente diagramados podem gerar Markdown com baixa qualidade
-- A qualidade da conversão depende da estrutura do PDF
-- Anonimização é baseada em Regex + spaCy e sempre requer revisão humana
-- Docling é 293x mais lento que PyMuPDF
+## Dívida Técnica
 
-## Dívida Técnica Conhecida
-
-1. **Workers contêm lógica de apresentação** — `_to_dict()` em `WorkerArquivo` filtra resultados baseado em config
-2. **MainWindow constrói ProcessingConfig** — Config de processamento é criada na UI, não no service
-3. **Módulos legados preservados** — `converters/`, `processors/`, `anonymizer/`, `exporters/` ainda existem para referência
-4. **Coverage abaixo da meta** — 85% (meta: 80%) — módulos com 0%: `config/settings.py`, `workflows/base.py`
+1. **Módulos legados preservados** — `converters/`, `processors/`, `anonymizer/`, `exporters/` ainda existem
+2. **Stub engines** — `OCREngine` e `MinerUEngine` são placeholders não funcionais
+3. **Cobertura NER binária** — QualityEvaluator retorna 100% se qualquer entidade for detectada
 
 ## Lições Aprendidas
 
-- LIL-001: Código funcional sem testes é débito técnico de alto risco
-- LIL-002: Acoplamento direto com bibliotecas dificulta substituição
-- LIL-003: UI que contém lógica de negócio é difícil de manter
-- LIL-004: MVVM é natural no PySide6 (signals/slots)
-- LIL-005: Capabilities desacoplam workflows de implementações
-- LIL-006: Policies permitem configuração sem modificar código
 - LIL-007: spaCy complementa Regex para entidades textuais
-- LIL-008: Configuração de exportação deve ser validada na pipeline
-- LIL-009: Benchmark automatizado permite decisões baseadas em dados
-- LIL-010: Arquitetura de múltiplos motores valida extensibilidade
+- LIL-011: LegalContextRecognizer aumenta cobertura de anonimização
+- LIL-012: QualityEvaluator fornece métricas objetivas
+- LIL-013: ValidationEngine ajuda na decisão de envio a IA
+- LIL-014: Instrumentação DEBUG facilita debug de anonimização
 
 ---
 
-**Última atualização:** 2026-07-14
+**Última atualização:** 2026-07-15

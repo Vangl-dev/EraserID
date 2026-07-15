@@ -12,6 +12,55 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 | 1.0.0-rc1 | 2025-07-01 | Primeira Release Candidate |
 | 1.0.0 | 2026-07-09 | Release Estável |
 | 2.0.0 | 2026-07-14 | Arquitetura de Múltiplos Motores |
+| 3.0.0 | 2026-07-15 | Core Estabilizado — Pós-Validação |
+
+---
+
+## [3.0.0] - 2026-07-15
+
+Sprint 8.1.0 — Estabilização Pós-Core.
+
+### Core
+
+- Núcleo estabilizado após validação em produção
+- 305 testes passando (100%)
+- Todos os linting checks passando
+
+### Módulos Adicionados
+
+- `LegalContextRecognizer` — 19 padrões jurídicos de detecção
+- `QualityEvaluator` — Métricas de qualidade (conversão, anonimização, NER)
+- `ValidationEngine` — Parecer de segurança para envio a IA
+
+### Pipeline
+
+- Fluxo completo: Engine → Regex → spaCy → LegalContext → Exportadores → Quality → Validation
+- Saída padrão: `.md`, `_anon.md`, `.yaml`, `_quality.json`, `_validation.json`
+
+### Validação
+
+- 4 níveis: VERDE (90-100), AMARELO (70-89), LARANJA (50-69), VERMELHO (0-49)
+- Verificações: CPF, CNPJ, Processo, RG, OAB, Telefone, Email, URL, IP
+- Entidades NER: Pessoas, Empresas, Locais
+
+### Qualidade
+
+- Métricas de conversão: caracteres, palavras, linhas, páginas, tempo
+- Cobertura Regex: % de entidades anonimizadas
+- Cobertura NER: detecção de entidades nomeadas
+- Score geral composto
+
+### Correções
+
+- Botões "Copiar" funcionando corretamente
+- Regex OAB expandida (OAB/SP, OAB-SP, OAB nº)
+- Regex Telefone expandida (+55, formatos variados)
+- Instrumentação DEBUG para anonimização
+
+### Testes
+
+- 305 testes (100% passando)
+- Testes para LegalContextRecognizer, QualityEvaluator, ValidationEngine
 
 ---
 
