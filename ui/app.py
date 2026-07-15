@@ -9,6 +9,7 @@ from ui.main_window import MainWindow
 from src.connectors.local.pymupdf_connector import PyMuPDFConnector
 from src.connectors.local.markitdown_connector import MarkItDownConnector
 from src.connectors.local.regex_connector import RegexConnector
+from src.connectors.local.legal_context_recognizer import LegalContextRecognizer
 from src.exporters.markdown_exporter import MarkdownExporter, AnonymizedMarkdownExporter
 from src.exporters.yaml_exporter import YAMLExporter
 from src.workflows.conversion import ConversionWorkflow
@@ -32,6 +33,7 @@ def create_services() -> ProcessingService:
     connector_registry.register("pymupdf", PyMuPDFConnector())
     connector_registry.register("markitdown", MarkItDownConnector())
     connector_registry.register("regex", RegexConnector())
+    connector_registry.register("legal_context", LegalContextRecognizer())
 
     workflow_registry.register("conversion", ConversionWorkflow)
     workflow_registry.register("anonymization", AnonymizationWorkflow)
@@ -45,7 +47,9 @@ def create_services() -> ProcessingService:
 
     resolver = CapabilityResolver(connector_registry, policy_engine)
     event_bus = EventBus()
-    pipeline_engine = PipelineEngine(connector_registry, resolver, exporter_registry, event_bus)
+    pipeline_engine = PipelineEngine(
+        connector_registry, resolver, exporter_registry, event_bus
+    )
 
     return ProcessingService(pipeline_engine, workflow_registry, event_bus)
 
