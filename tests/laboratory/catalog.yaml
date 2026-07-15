@@ -1,0 +1,215 @@
+# Laboratório de Casos Reais — EraserID
+# Epic 4 — Sprint 4.0.0
+# Catálogo de documentos para benchmark de conversão
+
+metadata:
+  version: "1.0.0"
+  created: "2026-07-15"
+  description: >
+    Catálogo de documentos reais anonimizados para avaliação
+    da qualidade de conversão PDF → Markdown.
+
+documents:
+  # ──────────────────────────────────────────────────────────
+  # JUCESP (Junta Comercial do Estado de São Paulo)
+  # ──────────────────────────────────────────────────────────
+  - id: DOC-001
+    filename: jucesp_simples.pdf
+    category: jucesp
+    source: "JUCESP — Ficha Cadastral Simplificada"
+    type: "Ficha Cadastral"
+    pages: 1
+    has_tables: true
+    has_multi_columns: false
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Documento de teste unitário. Estrutura simples com campos chave-valor."
+
+  # ──────────────────────────────────────────────────────────
+  # TRIBUNAIS (Acórdãos, Sentenças, Despachos)
+  # ──────────────────────────────────────────────────────────
+  - id: DOC-002
+    filename: acordao_simples.pdf
+    category: tribunais
+    source: "Tribunal — Acórdão Simplificado"
+    type: "Acórdão"
+    pages: 2
+    has_tables: false
+    has_multi_columns: false
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Documento de teste unitário. Estrutura narrativa com fundamentação jurídica."
+
+  # ──────────────────────────────────────────────────────────
+  # CONTRATOS
+  # ──────────────────────────────────────────────────────────
+  - id: DOC-003
+    filename: contrato_consultoria.pdf
+    category: contratos
+    source: "Contrato de Consultoria — Modelo"
+    type: "Contrato"
+    pages: 4
+    has_tables: true
+    has_multi_columns: false
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Documento de teste unitário. Contrato com cláusulas e tabelas de valores."
+
+  # ──────────────────────────────────────────────────────────
+  # PETIÇÕES
+  # ──────────────────────────────────────────────────────────
+  - id: DOC-004
+    filename: peticao_simples.pdf
+    category: peticoes
+    source: "Petição Inicial — Modelo"
+    type: "Petição"
+    pages: 3
+    has_tables: false
+    has_multi_columns: false
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Documento de teste unitário. Estrutura de petição com endereçamento e corpo."
+
+  # ──────────────────────────────────────────────────────────
+  # MATRÍCULAS (Cartórios de Registro de Imóveis)
+  # ──────────────────────────────────────────────────────────
+  - id: DOC-005
+    filename: matricula_simples.pdf
+    category: matriculas
+    source: "Matrícula de Imóvel — Modelo"
+    type: "Matrícula"
+    pages: 2
+    has_tables: false
+    has_multi_columns: false
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Documento de teste unitário. Matrícula com histórico de transmissões."
+
+  # ──────────────────────────────────────────────────────────
+  # DOCUMENTOS DIGITALIZADOS (PDF escaneado)
+  # ──────────────────────────────────────────────────────────
+  - id: DOC-006
+    filename: jucesp_escaneado.pdf
+    category: digitalizados
+    source: "JUCESP — Ficha Cadastral (escaneada)"
+    type: "Ficha Cadastral"
+    pages: 1
+    has_tables: true
+    has_multi_columns: false
+    is_digital_pdf: false
+    is_scanned_pdf: true
+    notes: "Placeholder para teste de OCR. Será necessário documento escaneado real."
+
+  # ──────────────────────────────────────────────────────────
+  # DOCUMENTOS COMPLEXOS (multi-coluna, tabelas grandes)
+  # ──────────────────────────────────────────────────────────
+  - id: DOC-007
+    filename: contrato_multi_coluna.pdf
+    category: contratos
+    source: "Contrato — Modelo multi-coluna"
+    type: "Contrato"
+    pages: 6
+    has_tables: true
+    has_multi_columns: true
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Placeholder para teste de extração em colunas. Será necessário documento real."
+
+  - id: DOC-008
+    filename: acordao_completo.pdf
+    category: tribunais
+    source: "Acórdão — Modelo completo"
+    type: "Acórdão"
+    pages: 10
+    has_tables: false
+    has_multi_columns: true
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Placeholder para teste de acórdão extenso. Será necessário documento real."
+
+  # ──────────────────────────────────────────────────────────
+  # INVENTÁRIOS
+  # ──────────────────────────────────────────────────────────
+  - id: DOC-009
+    filename: inventario_simples.pdf
+    category: inventarios
+    source: "Inventário — Modelo"
+    type: "Inventário"
+    pages: 5
+    has_tables: true
+    has_multi_columns: false
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Placeholder para teste de inventário com bens e valores."
+
+  - id: DOC-010
+    filename: inventario_tabelas.pdf
+    category: inventarios
+    source: "Inventário — Com tabelas detalhadas"
+    type: "Inventário"
+    pages: 8
+    has_tables: true
+    has_multi_columns: true
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    notes: "Placeholder para teste de tabelas complexas em inventário."
+
+engines:
+  - name: "PyMuPDF"
+    class: "PyMuPDFEngine"
+    module: "src.engines.pymupdf_engine"
+    status: "active"
+    capabilities: ["pdf", "markdown"]
+    notes: "Engine principal. Extração textual nativa."
+
+  - name: "MarkItDown"
+    class: "MarkItDownEngine"
+    module: "src.engines.markitdown_engine"
+    status: "active"
+    capabilities: ["docx", "odt", "txt", "html", "markdown"]
+    notes: "Suporte a documentos Office. Não suporta PDF."
+
+  - name: "MinerU"
+    class: "MinerUEngine"
+    module: "src.engines.mineru_engine"
+    status: "stub"
+    capabilities: ["pdf"]
+    notes: "Engine em stub. Raises NotImplementedError."
+
+  - name: "OCR"
+    class: "OCREngine"
+    module: "src.engines.ocr_engine"
+    status: "stub"
+    capabilities: ["pdf", "png", "jpg"]
+    notes: "Engine em stub. Raises NotImplementedError."
+
+categories:
+  jucesp:
+    description: "Documentos da Junta Comercial do Estado de São Paulo"
+    document_types: ["Ficha Cadastral", "Contrato Social", "Ata"]
+    expected_challenges: ["Tabelas", "Campos estruturados", "Logotipos"]
+
+  tribunais:
+    description: "Acórdãos, sentenças e despachos judiciais"
+    document_types: ["Acórdão", "Sentença", "Despacho", "Interstitial"]
+    expected_challenges: ["Referências normativas", "Citações", "Estrutura narrativa"]
+
+  contratos:
+    description: "Contratos e instrumentos jurídicos"
+    document_types: ["Contrato", "Aditivo", "Termo Aditivo"]
+    expected_challenges: ["Cláusulas", "Tabelas de valores", "Assinaturas"]
+
+  inventarios:
+    description: "Inventários e partilhas"
+    document_types: ["Inventário", "Partilha", "Laudo de Avaliação"]
+    expected_challenges: ["Tabelas de bens", "Valores monetários", "Multi-páginas"]
+
+  matriculas:
+    description: "Matrículas de imóveis e registros"
+    document_types: ["Matrícula", "Certidão", "Registro"]
+    expected_challenges: ["Campos estruturados", "Histórico cronológico"]
+
+  digitalizados:
+    description: "Documentos escaneados que requerem OCR"
+    document_types: ["Qualquer tipo escaneado"]
+    expected_challenges: ["Qualidade de imagem", "OCR", "Rotação", "Manchas"]
