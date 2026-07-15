@@ -1,21 +1,55 @@
 # Laboratório de Casos Reais — EraserID
-# Epic 4 — Sprint 4.0.0
-# Catálogo de documentos para benchmark de conversão
+# Epic 4 — Sprint 4.0.1 — Curadoria
 
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
   created: "2026-07-15"
+  last_curated: "2026-07-15"
   description: >
-    Catálogo de documentos reais anonimizados para avaliação
-    da qualidade de conversão PDF → Markdown.
+    Catálogo curado de documentos reais anonimizados para
+    avaliação permanente da qualidade de conversão PDF → Markdown.
+
+# ──────────────────────────────────────────────────────────────
+# CRITÉRIOS DE ENTRADA
+# ──────────────────────────────────────────────────────────────
+#
+# Um documento é incluído no laboratório se atender a NO MÍNIMO
+# um dos critérios abaixo:
+#
+# 1. RECORTÊNCIA — Documento frequentemente processado na advocacia
+# 2. LAYOUT REPRESENTATIVO — Estrutura visual comum no domínio
+# 3. DIFICULDADE TÉCNICA — Conversão desafiadora para engines atuais
+# 4. RELEVÂNCIA JURÍDICA — Documento com impacto em casos reais
+# 5. COBERTURA DE-gap — Preenche lacuna no universo documental
+
+# ──────────────────────────────────────────────────────────────
+# NÍVEIS
+# ──────────────────────────────────────────────────────────────
+#
+# CORE — Documentos obrigatórios. Todo engine deve processar.
+#   - Testes de regressão rodam automaticamente
+#   - Qualidade mínima aceitável definida
+#   - Bloqueia release se falhar
+#
+# EXTENDED — Documentos opcionais. Engine deve processar se capaz.
+#   - Testes rodam em suite estendida
+#   - Qualidade desejada, não bloqueante
+#   - Usado para comparação entre engines
+#
+# EXPERIMENTAL — Casos extremos. Referência para desenvolvimento.
+#   - Testes rodam sob demanda
+#   - Sem exigência de qualidade mínima
+#   - Documenta limitações conhecidas
 
 documents:
-  # ──────────────────────────────────────────────────────────
-  # JUCESP (Junta Comercial do Estado de São Paulo)
-  # ──────────────────────────────────────────────────────────
+  # ════════════════════════════════════════════════════════════
+  # CORE — Documentos obrigatórios
+  # ════════════════════════════════════════════════════════════
+
   - id: DOC-001
     filename: jucesp_simples.pdf
     category: jucesp
+    tier: core
     source: "JUCESP — Ficha Cadastral Simplificada"
     type: "Ficha Cadastral"
     pages: 1
@@ -23,14 +57,25 @@ documents:
     has_multi_columns: false
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Documento de teste unitário. Estrutura simples com campos chave-valor."
+    difficulty: easy
+    inclusion_reason: >
+      Documento recorrente em aberturas de empresa. Estrutura
+      chave-valor representativa de fichas cadastrais.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 0
+      cpfs: 0
+      cnpjs: 1
+      artigos: 0
+      datas: 1
+      valores: 0
+      structure: "Tabelas preservadas, campos identificáveis"
+    notes: "Documento de teste unitário. Baseline para fichas cadastrais."
 
-  # ──────────────────────────────────────────────────────────
-  # TRIBUNAIS (Acórdãos, Sentenças, Despachos)
-  # ──────────────────────────────────────────────────────────
   - id: DOC-002
     filename: acordao_simples.pdf
     category: tribunais
+    tier: core
     source: "Tribunal — Acórdão Simplificado"
     type: "Acórdão"
     pages: 2
@@ -38,14 +83,25 @@ documents:
     has_multi_columns: false
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Documento de teste unitário. Estrutura narrativa com fundamentação jurídica."
+    difficulty: easy
+    inclusion_reason: >
+      Acórdão é o documento mais processado em escritórios de
+      advocacia. Estrutura narrativa com fundamentação jurídica.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 1
+      cpfs: 0
+      cnpjs: 0
+      artigos: 3
+      datas: 2
+      valores: 0
+      structure: "Hierarquia de títulos preservada"
+    notes: "Documento de teste unitário. Baseline para acórdãos."
 
-  # ──────────────────────────────────────────────────────────
-  # CONTRATOS
-  # ──────────────────────────────────────────────────────────
   - id: DOC-003
     filename: contrato_consultoria.pdf
     category: contratos
+    tier: core
     source: "Contrato de Consultoria — Modelo"
     type: "Contrato"
     pages: 4
@@ -53,14 +109,25 @@ documents:
     has_multi_columns: false
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Documento de teste unitário. Contrato com cláusulas e tabelas de valores."
+    difficulty: easy
+    inclusion_reason: >
+      Contratos são a espinha dorsal da prática jurídica.
+      Tabelas de valores e cláusulas testam extração estruturada.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 0
+      cpfs: 2
+      cnpjs: 1
+      artigos: 0
+      datas: 3
+      valores: 2
+      structure: "Cláusulas numeradas, tabelas intactas"
+    notes: "Documento de teste unitário. Baseline para contratos."
 
-  # ──────────────────────────────────────────────────────────
-  # PETIÇÕES
-  # ──────────────────────────────────────────────────────────
   - id: DOC-004
     filename: peticao_simples.pdf
     category: peticoes
+    tier: core
     source: "Petição Inicial — Modelo"
     type: "Petição"
     pages: 3
@@ -68,14 +135,25 @@ documents:
     has_multi_columns: false
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Documento de teste unitário. Estrutura de petição com endereçamento e corpo."
+    difficulty: easy
+    inclusion_reason: >
+      Petições iniciais são o gateway de todo processo judicial.
+      Endereçamento e estrutura narrativa são críticos.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 1
+      cpfs: 1
+      cnpjs: 0
+      artigos: 2
+      datas: 1
+      valores: 0
+      structure: "Endereçamento preservado, parágrafos intactos"
+    notes: "Documento de teste unitário. Baseline para petições."
 
-  # ──────────────────────────────────────────────────────────
-  # MATRÍCULAS (Cartórios de Registro de Imóveis)
-  # ──────────────────────────────────────────────────────────
   - id: DOC-005
     filename: matricula_simples.pdf
     category: matriculas
+    tier: core
     source: "Matrícula de Imóvel — Modelo"
     type: "Matrícula"
     pages: 2
@@ -83,14 +161,29 @@ documents:
     has_multi_columns: false
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Documento de teste unitário. Matrícula com histórico de transmissões."
+    difficulty: easy
+    inclusion_reason: >
+      Matrículas são essenciais em Direito Imobiliário. Campos
+      estruturados e histórico cronológico testam preservação.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 0
+      cpfs: 1
+      cnpjs: 0
+      artigos: 0
+      datas: 3
+      valores: 1
+      structure: "Campos identificáveis, histórico cronológico"
+    notes: "Documento de teste unitário. Baseline para matrículas."
 
-  # ──────────────────────────────────────────────────────────
-  # DOCUMENTOS DIGITALIZADOS (PDF escaneado)
-  # ──────────────────────────────────────────────────────────
+  # ════════════════════════════════════════════════════════════
+  # EXTENDED — Documentos opcionais
+  # ════════════════════════════════════════════════════════════
+
   - id: DOC-006
     filename: jucesp_escaneado.pdf
     category: digitalizados
+    tier: extended
     source: "JUCESP — Ficha Cadastral (escaneada)"
     type: "Ficha Cadastral"
     pages: 1
@@ -98,14 +191,25 @@ documents:
     has_multi_columns: false
     is_digital_pdf: false
     is_scanned_pdf: true
-    notes: "Placeholder para teste de OCR. Será necessário documento escaneado real."
+    difficulty: medium
+    inclusion_reason: >
+      Documentos escaneados são comuns em acervos antigos. Testa
+      capacidade de OCR e处理 de imagens de baixa qualidade.
+    expected_engine: OCR
+    min_quality:
+      processos_cnj: 0
+      cpfs: 0
+      cnpjs: 1
+      artigos: 0
+      datas: 1
+      valores: 0
+      structure: "Texto legível, tabelas parcialmente preservadas"
+    notes: "Placeholder. Requer documento escaneado real."
 
-  # ──────────────────────────────────────────────────────────
-  # DOCUMENTOS COMPLEXOS (multi-coluna, tabelas grandes)
-  # ──────────────────────────────────────────────────────────
   - id: DOC-007
     filename: contrato_multi_coluna.pdf
     category: contratos
+    tier: extended
     source: "Contrato — Modelo multi-coluna"
     type: "Contrato"
     pages: 6
@@ -113,11 +217,25 @@ documents:
     has_multi_columns: true
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Placeholder para teste de extração em colunas. Será necessário documento real."
+    difficulty: hard
+    inclusion_reason: >
+      Contratos complexos frequentemente usam layout multi-coluna.
+      Testa preservação de ordem de leitura e tabelas.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 0
+      cpfs: 2
+      cnpjs: 1
+      artigos: 0
+      datas: 3
+      valores: 4
+      structure: "Colunas separadas, tabelas intactas"
+    notes: "Placeholder. Requer documento real."
 
   - id: DOC-008
     filename: acordao_completo.pdf
     category: tribunais
+    tier: extended
     source: "Acórdão — Modelo completo"
     type: "Acórdão"
     pages: 10
@@ -125,14 +243,25 @@ documents:
     has_multi_columns: true
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Placeholder para teste de acórdão extenso. Será necessário documento real."
+    difficulty: hard
+    inclusion_reason: >
+      Acórdãos extensos testam performance e preservação de
+      estrutura em documentos longos com múltiplas seções.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 2
+      cpfs: 0
+      cnpjs: 0
+      artigos: 10
+      datas: 5
+      valores: 0
+      structure: "Hierarquia completa, referências normativas preservadas"
+    notes: "Placeholder. Requer documento real."
 
-  # ──────────────────────────────────────────────────────────
-  # INVENTÁRIOS
-  # ──────────────────────────────────────────────────────────
   - id: DOC-009
     filename: inventario_simples.pdf
     category: inventarios
+    tier: extended
     source: "Inventário — Modelo"
     type: "Inventário"
     pages: 5
@@ -140,11 +269,25 @@ documents:
     has_multi_columns: false
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Placeholder para teste de inventário com bens e valores."
+    difficulty: medium
+    inclusion_reason: >
+      Inventários envolvem múltiplas partes e bens. Tabelas de
+      valores e partilhas testam extração estruturada.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 1
+      cpfs: 3
+      cnpjs: 0
+      artigos: 0
+      datas: 4
+      valores: 5
+      structure: "Tabelas de bens preservadas, valores corretos"
+    notes: "Placeholder. Requer documento real."
 
   - id: DOC-010
     filename: inventario_tabelas.pdf
     category: inventarios
+    tier: extended
     source: "Inventário — Com tabelas detalhadas"
     type: "Inventário"
     pages: 8
@@ -152,7 +295,128 @@ documents:
     has_multi_columns: true
     is_digital_pdf: true
     is_scanned_pdf: false
-    notes: "Placeholder para teste de tabelas complexas em inventário."
+    difficulty: hard
+    inclusion_reason: >
+      Inventários complexos com múltiplas tabelas e colunas.
+      Caso extremo de extração estruturada.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 1
+      cpfs: 4
+      cnpjs: 0
+      artigos: 0
+      datas: 6
+      valores: 10
+      structure: "Todas as tabelas preservadas, colunas alinhadas"
+    notes: "Placeholder. Requer documento real."
+
+  # ════════════════════════════════════════════════════════════
+  # EXPERIMENTAL — Casos extremos
+  # ════════════════════════════════════════════════════════════
+
+  - id: DOC-011
+    filename: peticao_anexos.pdf
+    category: peticoes
+    tier: experimental
+    source: "Petição com múltiplos anexos"
+    type: "Petição"
+    pages: 15
+    has_tables: true
+    has_multi_columns: false
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    difficulty: hard
+    inclusion_reason: >
+      Petições com anexos misturam diferentes tipos de documentos.
+      Testa capacidade de preservar hierarquia e separar anexos.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 1
+      cpfs: 2
+      cnpjs: 1
+      artigos: 5
+      datas: 4
+      valores: 2
+      structure: "Anexos separados, hierarquia preservada"
+    notes: "Caso extremo. Documento com múltiplos formatos."
+
+  - id: DOC-012
+    filename: contrato_digitalizado.pdf
+    category: contratos
+    tier: experimental
+    source: "Contrato escaneado antigo"
+    type: "Contrato"
+    pages: 4
+    has_tables: true
+    has_multi_columns: false
+    is_digital_pdf: false
+    is_scanned_pdf: true
+    difficulty: hard
+    inclusion_reason: >
+      Contratos antigos frequentemente só existem em versão
+      escaneada. Testa OCR em documentos jurídicos críticos.
+    expected_engine: OCR
+    min_quality:
+      processos_cnj: 0
+      cpfs: 2
+      cnpjs: 1
+      artigos: 0
+      datas: 3
+      valores: 2
+      structure: "Texto legível, assinaturas identificadas"
+    notes: "Caso extremo. Requer documento escaneado real."
+
+  - id: DOC-013
+    filename: acordao_tabelas.pdf
+    category: tribunais
+    tier: experimental
+    source: "Acórdão com tabelas de dados"
+    type: "Acórdão"
+    pages: 20
+    has_tables: true
+    has_multi_columns: true
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    difficulty: extreme
+    inclusion_reason: >
+      Acórdãos trabalhistas frequentemente contêm tabelas de
+      cálculos. Caso extremo de混合 de narrativa e dados.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 3
+      cpfs: 0
+      cnpjs: 0
+      artigos: 15
+      datas: 8
+      valores: 20
+      structure: "Tabelas e narrativa preservadas separadamente"
+    notes: "Caso extremo. Documento longo e complexo."
+
+  - id: DOC-014
+    filename: matricula_historico.pdf
+    category: matriculas
+    tier: experimental
+    source: "Matrícula com histórico extenso"
+    type: "Matrícula"
+    pages: 12
+    has_tables: false
+    has_multi_columns: false
+    is_digital_pdf: true
+    is_scanned_pdf: false
+    difficulty: medium
+    inclusion_reason: >
+      Matrículas antigas podem ter décadas de histórico.
+      Testa preservação de cronologia em documentos longos.
+    expected_engine: PyMuPDF
+    min_quality:
+      processos_cnj: 0
+      cpfs: 5
+      cnpjs: 2
+      artigos: 0
+      datas: 20
+      valores: 8
+      structure: "Cronologia preservada, eventos ordenados"
+    notes: "Caso extremo. Histórico extenso de transmissões."
 
 engines:
   - name: "PyMuPDF"
@@ -160,6 +424,7 @@ engines:
     module: "src.engines.pymupdf_engine"
     status: "active"
     capabilities: ["pdf", "markdown"]
+    tier_support: [core, extended, experimental]
     notes: "Engine principal. Extração textual nativa."
 
   - name: "MarkItDown"
@@ -167,6 +432,7 @@ engines:
     module: "src.engines.markitdown_engine"
     status: "active"
     capabilities: ["docx", "odt", "txt", "html", "markdown"]
+    tier_support: []
     notes: "Suporte a documentos Office. Não suporta PDF."
 
   - name: "MinerU"
@@ -174,6 +440,7 @@ engines:
     module: "src.engines.mineru_engine"
     status: "stub"
     capabilities: ["pdf"]
+    tier_support: [extended, experimental]
     notes: "Engine em stub. Raises NotImplementedError."
 
   - name: "OCR"
@@ -181,6 +448,7 @@ engines:
     module: "src.engines.ocr_engine"
     status: "stub"
     capabilities: ["pdf", "png", "jpg"]
+    tier_support: [extended, experimental]
     notes: "Engine em stub. Raises NotImplementedError."
 
 categories:
@@ -188,28 +456,61 @@ categories:
     description: "Documentos da Junta Comercial do Estado de São Paulo"
     document_types: ["Ficha Cadastral", "Contrato Social", "Ata"]
     expected_challenges: ["Tabelas", "Campos estruturados", "Logotipos"]
+    tier_distribution:
+      core: 1
+      extended: 0
+      experimental: 0
 
   tribunais:
     description: "Acórdãos, sentenças e despachos judiciais"
     document_types: ["Acórdão", "Sentença", "Despacho", "Interstitial"]
     expected_challenges: ["Referências normativas", "Citações", "Estrutura narrativa"]
+    tier_distribution:
+      core: 1
+      extended: 1
+      experimental: 1
 
   contratos:
     description: "Contratos e instrumentos jurídicos"
     document_types: ["Contrato", "Aditivo", "Termo Aditivo"]
     expected_challenges: ["Cláusulas", "Tabelas de valores", "Assinaturas"]
+    tier_distribution:
+      core: 1
+      extended: 1
+      experimental: 1
 
   inventarios:
     description: "Inventários e partilhas"
     document_types: ["Inventário", "Partilha", "Laudo de Avaliação"]
     expected_challenges: ["Tabelas de bens", "Valores monetários", "Multi-páginas"]
+    tier_distribution:
+      core: 0
+      extended: 2
+      experimental: 0
 
   matriculas:
     description: "Matrículas de imóveis e registros"
     document_types: ["Matrícula", "Certidão", "Registro"]
     expected_challenges: ["Campos estruturados", "Histórico cronológico"]
+    tier_distribution:
+      core: 1
+      extended: 0
+      experimental: 1
+
+  peticoes:
+    description: "Petições iniciais, contestações e recursos"
+    document_types: ["Petição", "Contestação", "Recurso", "Mandado"]
+    expected_challenges: ["Endereçamento", "Estrutura narrativa", "Anexos"]
+    tier_distribution:
+      core: 1
+      extended: 0
+      experimental: 1
 
   digitalizados:
     description: "Documentos escaneados que requerem OCR"
     document_types: ["Qualquer tipo escaneado"]
     expected_challenges: ["Qualidade de imagem", "OCR", "Rotação", "Manchas"]
+    tier_distribution:
+      core: 0
+      extended: 1
+      experimental: 0

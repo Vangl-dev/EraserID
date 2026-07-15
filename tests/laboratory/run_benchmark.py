@@ -24,12 +24,26 @@ import yaml
 
 
 @dataclass
+class MinQuality:
+    """Métricas mínimas aceitáveis para um documento."""
+
+    processos_cnj: int = 0
+    cpfs: int = 0
+    cnpjs: int = 0
+    artigos: int = 0
+    datas: int = 0
+    valores: int = 0
+    structure: str = ""
+
+
+@dataclass
 class DocumentInfo:
     """Metadados de um documento do catálogo."""
 
     id: str
     filename: str
     category: str
+    tier: str
     source: str
     type: str
     pages: int
@@ -37,6 +51,10 @@ class DocumentInfo:
     has_multi_columns: bool
     is_digital_pdf: bool
     is_scanned_pdf: bool
+    difficulty: str = "medium"
+    inclusion_reason: str = ""
+    expected_engine: str = "PyMuPDF"
+    min_quality: dict[str, Any] | None = None
     notes: str = ""
 
 
@@ -84,7 +102,11 @@ def load_catalog(catalog_path: Path) -> list[DocumentInfo]:
 
     documents = []
     for doc in data.get("documents", []):
-        documents.append(DocumentInfo(**doc))
+        # Handle min_quality as nested dict
+        min_quality = doc.pop("min_quality", None)
+        doc_info = DocumentInfo(**doc)
+        doc_info.min_quality = min_quality
+        documents.append(doc_info)
 
     return documents
 

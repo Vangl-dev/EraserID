@@ -47,6 +47,30 @@ class TestLaboratoryCatalog:
         ids = [doc.id for doc in documents]
         assert len(ids) == len(set(ids)), "Document IDs must be unique"
 
+    def test_core_documents_exist(self, catalog_path):
+        documents = load_catalog(catalog_path)
+        core_docs = [doc for doc in documents if doc.tier == "core"]
+        assert len(core_docs) >= 5, "Must have at least 5 CORE documents"
+
+    def test_document_has_tier(self, catalog_path):
+        documents = load_catalog(catalog_path)
+        valid_tiers = {"core", "extended", "experimental"}
+        for doc in documents:
+            assert doc.tier in valid_tiers, f"Invalid tier: {doc.tier}"
+
+    def test_document_has_difficulty(self, catalog_path):
+        documents = load_catalog(catalog_path)
+        valid_difficulties = {"easy", "medium", "hard", "extreme"}
+        for doc in documents:
+            assert doc.difficulty in valid_difficulties, (
+                f"Invalid difficulty: {doc.difficulty}"
+            )
+
+    def test_document_has_min_quality(self, catalog_path):
+        documents = load_catalog(catalog_path)
+        for doc in documents:
+            assert doc.min_quality is not None, f"Missing min_quality for {doc.id}"
+
 
 class TestLaboratoryStructure:
     """Testes para a estrutura de diretórios do laboratório."""
@@ -84,3 +108,7 @@ class TestLaboratoryStructure:
     def test_document_report_template_exists(self):
         template = Path(__file__).parent / "DOCUMENT_REPORT_TEMPLATE.md"
         assert template.exists()
+
+    def test_lab_index_exists(self):
+        lab_index = Path(__file__).parent / "LAB_INDEX.md"
+        assert lab_index.exists()
