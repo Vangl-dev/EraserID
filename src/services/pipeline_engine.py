@@ -198,3 +198,27 @@ class PipelineEngine:
 
         quality_path = output_path / f"{file_path.stem}_quality.json"
         evaluator.save_report(metrics, quality_path)
+
+        self._save_validation_report(file_path, anonymized_content, metadata, config)
+
+    def _save_validation_report(
+        self,
+        file_path: Path,
+        anonymized_content: str,
+        metadata: dict,
+        config: dict,
+    ) -> None:
+        """Salva relatório de validação de segurança."""
+        from src.validation.validation_engine import ValidationEngine
+
+        output_path = config.get("output_path", Path("output"))
+        validator = ValidationEngine()
+
+        validation_result = validator.validate(
+            anonymized_content=anonymized_content,
+            metadata=metadata,
+            document_name=file_path.stem,
+        )
+
+        validation_path = output_path / f"{file_path.stem}_validation.json"
+        validator.save_report(validation_result, validation_path)
