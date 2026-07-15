@@ -22,11 +22,13 @@ class AnonymizationStats:
 
 CPF = re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-TELEFONE = re.compile(r"\(?\d{2}\)?\s?9?\d{4}-?\d{4}")
+TELEFONE = re.compile(r"(?:\+55\s?)?\(?\d{2}\)?\s?\d{4,5}[\s\-]?\d{4}")
 CNPJ = re.compile(r"\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}\s*-?\s*\d{2}\b")
 PROCESSO = re.compile(r"\b\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b")
 RG = re.compile(r"\b\d{2}\.?\d{3}\.?\d{3}-?\d\b")
-OAB = re.compile(r"\b\d{4,6}/[A-Z]{2}\b")
+OAB = re.compile(
+    r"(?:OAB[/\-][A-Z]{2}\s*(?:n[oº°]?\s*)?\.?\d{3,6}|OAB\s+n[oº°]?\s*\.?\d{3,6}(?:[/\-][A-Z]{2})?|\d{4,6}/[A-Z]{2})"
+)
 PLACA = re.compile(r"\b[A-Z]{3}-?\d[A-Z0-9]\d{2}\b")
 NIT = re.compile(r"\b\d{3}\.?\d{5}\.?\d{2}-?\d\b")
 PIS = re.compile(r"\b\d{3}\.?\d{5}\.?\d{2}-?\d\b")
@@ -110,7 +112,9 @@ class RegexConnector:
                 contador[prefixo] += 1
                 mapa[chave] = valor
                 stats.total_replacements += 1
-                stats.categories_found[prefixo] = stats.categories_found.get(prefixo, 0) + 1
+                stats.categories_found[prefixo] = (
+                    stats.categories_found.get(prefixo, 0) + 1
+                )
                 if prefixo not in stats.entities_found:
                     stats.entities_found.append(prefixo)
                 return f"[{chave}]"
@@ -141,6 +145,7 @@ class SpacyConnector:
     def connect(self) -> bool:
         try:
             import spacy
+
             self._nlp = spacy.load("pt_core_news_sm")
             self._available = True
             return True
@@ -206,13 +211,43 @@ class SpacyConnector:
         }
 
         excluded_words = {
-            "PESSOA", "EMPRESA", "LOCAL", "RG", "CPF", "CNPJ", "OAB",
-            "EMAIL", "TELEFONE", "PROCESSO", "ACAO", "INDENIZACAO",
-            "Vossa", "Excelencia", "Merito", "Justica", "Direito",
-            "Art", "Inciso", "Paragrafo", "Alinea", "Letra",
-            "Vossa Excelencia", "RG n.", "CPF/MF", "CNPJ sob",
-            "RECLAMANTE", "RECLAMADO", "ADVOCADO", "EXMO", "SR", "DR",
-            "JUIZ", "VARA", "FORO", "COMARCA", "REGIONAL",
+            "PESSOA",
+            "EMPRESA",
+            "LOCAL",
+            "RG",
+            "CPF",
+            "CNPJ",
+            "OAB",
+            "EMAIL",
+            "TELEFONE",
+            "PROCESSO",
+            "ACAO",
+            "INDENIZACAO",
+            "Vossa",
+            "Excelencia",
+            "Merito",
+            "Justica",
+            "Direito",
+            "Art",
+            "Inciso",
+            "Paragrafo",
+            "Alinea",
+            "Letra",
+            "Vossa Excelencia",
+            "RG n.",
+            "CPF/MF",
+            "CNPJ sob",
+            "RECLAMANTE",
+            "RECLAMADO",
+            "ADVOCADO",
+            "EXMO",
+            "SR",
+            "DR",
+            "JUIZ",
+            "VARA",
+            "FORO",
+            "COMARCA",
+            "REGIONAL",
         }
 
         contador = {}
@@ -239,7 +274,10 @@ class SpacyConnector:
 
                 already_replaced = False
                 for existing_key, existing_value in mapa.items():
-                    if text_to_replace in existing_value or existing_value in text_to_replace:
+                    if (
+                        text_to_replace in existing_value
+                        or existing_value in text_to_replace
+                    ):
                         already_replaced = True
                         break
 
@@ -248,7 +286,9 @@ class SpacyConnector:
                     chave = f"{prefix}_{contador[prefix]:03d}"
                     mapa[chave] = text_to_replace
                     stats.total_replacements += 1
-                    stats.categories_found[prefix] = stats.categories_found.get(prefix, 0) + 1
+                    stats.categories_found[prefix] = (
+                        stats.categories_found.get(prefix, 0) + 1
+                    )
                     if prefix not in stats.entities_found:
                         stats.entities_found.append(prefix)
                     replacements.append((ent.start_char, ent.end_char, f"[{chave}]"))

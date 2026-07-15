@@ -7,14 +7,24 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QSettings
 from PySide6.QtGui import QGuiApplication, QPixmap
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFileDialog,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QFileDialog,
     QCheckBox,
 )
 
 from resources import resource_path
 from ui.widgets.components import (
-    CardWidget, PrimaryButton, SecondaryButton, StatusBarWidget,
-    AboutDialog, fade_in, StatsWidget, ResultsTableWidget,
+    CardWidget,
+    PrimaryButton,
+    SecondaryButton,
+    StatusBarWidget,
+    AboutDialog,
+    fade_in,
+    StatsWidget,
+    ResultsTableWidget,
 )
 from ui.widgets.drop_area import DropArea
 from ui.design_system.typography import get_font
@@ -204,9 +214,7 @@ class MainWindow(QWidget):
 
         self.btn_copiar_md = PrimaryButton("Copiar Markdown", "edit-copy")
         self.btn_copiar_md.clicked.connect(self.copiar_markdown)
-        self.btn_copiar_anon = PrimaryButton(
-            "Copiar Anonimizado", "edit-copy"
-        )
+        self.btn_copiar_anon = PrimaryButton("Copiar Anonimizado", "edit-copy")
         self.btn_copiar_anon.clicked.connect(self.copiar_anonimizado)
         self.btn_abrir_pasta = SecondaryButton("Abrir Pasta", "folder-open")
         self.btn_abrir_pasta.clicked.connect(self.abrir_resultados)
@@ -268,9 +276,7 @@ class MainWindow(QWidget):
             self._iniciar_worker_pasta(pasta)
 
     def selecionar_arquivo(self):
-        arquivos, _ = QFileDialog.getOpenFileNames(
-            self, "Selecionar documentos"
-        )
+        arquivos, _ = QFileDialog.getOpenFileNames(self, "Selecionar documentos")
         if not arquivos:
             return
         if len(arquivos) == 1:
@@ -371,9 +377,7 @@ class MainWindow(QWidget):
         self.worker.start()
 
     def _on_progresso(self, atual, total, nome):
-        self.status_bar.set_status(
-            f"Arquivo {atual} de {total}: {nome}", False
-        )
+        self.status_bar.set_status(f"Arquivo {atual} de {total}: {nome}", False)
         progress = int((atual / total) * 100)
         self.status_bar.set_progress(progress, True)
 
@@ -388,8 +392,16 @@ class MainWindow(QWidget):
         anon = 1 if "anon" in resultado else 0
         yaml = 1 if "yaml" in resultado else 0
 
-        nome = Path(self._ultimo_resultado.get("markdown", "")).stem if self._ultimo_resultado.get("markdown") else "documento"
-        tempo_str = f"{elapsed:.1f}s" if elapsed < 60 else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
+        nome = (
+            Path(self._ultimo_resultado.get("markdown", "")).stem
+            if self._ultimo_resultado.get("markdown")
+            else "documento"
+        )
+        tempo_str = (
+            f"{elapsed:.1f}s"
+            if elapsed < 60
+            else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
+        )
 
         observacoes = []
         if md:
@@ -403,7 +415,7 @@ class MainWindow(QWidget):
             nome,
             "✔ Concluído",
             tempo_str,
-            ", ".join(observacoes) if observacoes else "Nenhum arquivo gerado"
+            ", ".join(observacoes) if observacoes else "Nenhum arquivo gerado",
         )
 
         self.stats_widget.atualizar(
@@ -413,6 +425,10 @@ class MainWindow(QWidget):
             yaml=yaml,
             tempo=elapsed,
         )
+
+        stats = resultado.get("anonymization_stats", {})
+        if stats:
+            self._exibir_stats_anonimizacao(stats)
 
         self.status_bar.set_status("✔ Processamento concluído", False)
         self.status_bar.set_progress(100, True)
@@ -425,36 +441,29 @@ class MainWindow(QWidget):
         processados = resultado.get("processados", 0)
         erros = resultado.get("erros", 0)
 
-        tempo_str = f"{elapsed:.1f}s" if elapsed < 60 else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
+        tempo_str = (
+            f"{elapsed:.1f}s"
+            if elapsed < 60
+            else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
+        )
 
         if erros > 0:
             self.results_table.adicionar_resultado(
-                "Lote",
-                f"✔ {processados} OK, ✖ {erros} erros",
-                tempo_str,
-                ""
+                "Lote", f"✔ {processados} OK, ✖ {erros} erros", tempo_str, ""
             )
         else:
             self.results_table.adicionar_resultado(
-                "Lote",
-                "✔ Concluído",
-                tempo_str,
-                f"{processados} arquivos processados"
+                "Lote", "✔ Concluído", tempo_str, f"{processados} arquivos processados"
             )
 
-        self.stats_widget.atualizar(
-            processados=processados,
-            tempo=elapsed
-        )
+        self.stats_widget.atualizar(processados=processados, tempo=elapsed)
 
         if erros > 0:
             self.status_bar.set_status(
                 f"✔ Concluído: {processados} arquivos, {erros} erros", False
             )
         else:
-            self.status_bar.set_status(
-                f"✔ Concluído: {processados} arquivos", False
-            )
+            self.status_bar.set_status(f"✔ Concluído: {processados} arquivos", False)
         self.status_bar.set_progress(100, True)
         self._mostrar_botoes_resultado()
         fade_in(self.results_card)
@@ -481,6 +490,52 @@ class MainWindow(QWidget):
     def _on_finalizado(self):
         self.worker = None
 
+    def _exibir_stats_anonimizacao(self, stats: dict):
+        categories = stats.get("categories_found", {})
+        if not categories:
+            return
+
+        partes = []
+        regex_map = {
+            "CPF": "CPF",
+            "CNPJ": "CNPJ",
+            "PROCESSO": "Processo",
+            "OAB": "OAB",
+            "TELEFONE": "Telefone",
+            "EMAIL": "Email",
+            "RG": "RG",
+            "PLACA": "Placa",
+            "NIT": "NIT",
+            "PIS": "PIS",
+            "CNH": "CNH",
+            "IP": "IP",
+        }
+        spacy_map = {
+            "PESSOA": "Pessoas",
+            "EMPRESA": "Empresas",
+            "LOCAL": "Locais",
+        }
+
+        regex_parts = []
+        for key, label in regex_map.items():
+            if key in categories:
+                regex_parts.append(f"{label}: {categories[key]}")
+
+        spacy_parts = []
+        for key, label in spacy_map.items():
+            if key in categories:
+                spacy_parts.append(f"{label}: {categories[key]}")
+
+        if regex_parts:
+            partes.append("Regex: " + ", ".join(regex_parts))
+        if spacy_parts:
+            partes.append("spaCy: " + ", ".join(spacy_parts))
+
+        if partes:
+            total = stats.get("total_replacements", 0)
+            msg = f"Anonimizados: {total} entidades | " + " | ".join(partes)
+            self.status_bar.set_status(msg, False)
+
     def _mostrar_botoes_resultado(self):
         self.results_table.setVisible(True)
         self.results_card.setVisible(True)
@@ -499,7 +554,9 @@ class MainWindow(QWidget):
             QGuiApplication.clipboard().setText(
                 Path(caminho).read_text(encoding="utf-8")
             )
-            self.status_bar.set_status("✔ Markdown copiado para a área de transferência", False)
+            self.status_bar.set_status(
+                "✔ Markdown copiado para a área de transferência", False
+            )
         else:
             self.status_bar.set_status("Arquivo Markdown não disponível", True)
 
@@ -512,9 +569,14 @@ class MainWindow(QWidget):
             QGuiApplication.clipboard().setText(
                 Path(caminho).read_text(encoding="utf-8")
             )
-            self.status_bar.set_status("✔ Anonimizado copiado para a área de transferência", False)
+            self.status_bar.set_status(
+                "✔ Anonimizado copiado para a área de transferência", False
+            )
         else:
-            self.status_bar.set_status("Arquivo anonimizado não disponível. Verifique se a opção está habilitada.", True)
+            self.status_bar.set_status(
+                "Arquivo anonimizado não disponível. Verifique se a opção está habilitada.",
+                True,
+            )
 
     def _on_arquivos_soltos(self, arquivos):
         if not arquivos:

@@ -36,12 +36,31 @@ class WorkerArquivo(QThread):
     def _to_dict(self, doc: DocumentResult) -> dict:
         result = {}
         exports = self._config.get("exports", {})
+        output_path = self._config.get("output_path", Path("output"))
+        stem = doc.original_path.stem
+
         if exports.get("markdown", True):
-            result["markdown"] = str(doc.original_path)
-        if exports.get("anonymized", True) and doc.anonymization_state != AnonymizationState.NOT_REQUESTED:
-            result["anon"] = str(doc.original_path)
+            md_path = output_path / f"{stem}.md"
+            if md_path.exists():
+                result["markdown"] = str(md_path)
+
+        if (
+            exports.get("anonymized", True)
+            and doc.anonymization_state != AnonymizationState.NOT_REQUESTED
+        ):
+            anon_path = output_path / f"{stem}_anon.md"
+            if anon_path.exists():
+                result["anon"] = str(anon_path)
+
         if exports.get("yaml", True) and doc.mapping:
-            result["yaml"] = str(doc.original_path)
+            yaml_path = output_path / f"{stem}.yaml"
+            if yaml_path.exists():
+                result["yaml"] = str(yaml_path)
+
+        stats = doc.metadata.get("anonymization_stats", {})
+        if stats:
+            result["anonymization_stats"] = stats
+
         return result
 
 
