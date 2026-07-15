@@ -1,5 +1,6 @@
 import logging
 import os
+import time
 from pathlib import Path
 
 from src.core.interfaces.workflow import Workflow
@@ -49,13 +50,22 @@ class PipelineEngine:
             source="PipelineEngine",
         )
 
+        start_time = time.time()
+
         try:
             result = self._run_conversion(file_path)
+
+            original_content = result.content
 
             if config.get("exports", {}).get("anonymized", False):
                 result = self._run_anonymization(result)
 
             self._export(result, config)
+
+            processing_time = time.time() - start_time
+            self._save_quality_report(
+                file_path, original_content, result, config, processing_time
+            )
 
             self._events.emit(
                 EventType.PIPELINE_COMPLETED,
@@ -159,3 +169,32 @@ class PipelineEngine:
             if should_export and format_name in self._exporters.list_all():
                 exporter = self._exporters.get(format_name)
                 exporter.export(result, output_path)
+
+    def _save_quality_report(
+        self,
+        file_path: Path,
+        original_content: str,
+        result: DocumentResult,
+        config: dict,
+        processing_time: float,
+    ) -> None:
+        """Salva relatório de qualidade após processamento."""
+        from src.quality.quality_evaluator import QualityEvaluator
+
+        output_path = config.get("output_path", Path("output"))
+        evaluator = QualityEvaluator()
+
+        anonymized_content = result.content
+        metadata = result.metadata
+
+        metrics = evaluator.evaluate(
+            original_content=original_content,
+            anonymized_content=anonymized_content,
+            metadata=metadata,
+            document_name=file_path.stem,
+        )
+
+        metrics.conversion.processing_time = processing_time
+
+        quality_path = output_path / f"{file_path.stem}_quality.json"
+        evaluator.save_report(metrics, quality_path)
