@@ -406,7 +406,7 @@ class MainWindow(QWidget):
             try:
                 import subprocess
                 info = subprocess.run(
-                    ["pdfinfo", str(path)],
+                    ["pdfinfo", "--", str(path)],
                     capture_output=True, text=True, timeout=5, check=False
                 )
                 for line in info.stdout.splitlines():

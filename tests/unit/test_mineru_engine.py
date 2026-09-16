@@ -17,13 +17,13 @@ def _api_response(data: dict) -> MagicMock:
 def test_agent_upload_requests_portuguese_ocr_and_signed_url():
     client = MinerUClient(api_key="", api_url="https://mineru.net/api/v4")
     client._session = MagicMock()
-    client._session.post.return_value = _api_response({"task_id": "task-1", "file_url": "https://upload.test/file"})
+    client._session.request.return_value = _api_response({"task_id": "task-1", "file_url": "https://upload.test/file"})
 
     task_id, upload_url = client._request_upload_url(SAMPLE_PDF, "1-20")
 
     assert client.mode == APIMode.AGENT
     assert (task_id, upload_url) == ("task-1", "https://upload.test/file")
-    payload = client._session.post.call_args.kwargs["json"]
+    payload = client._session.request.call_args.kwargs["json"]
     assert payload["language"] == "pt"
     assert payload["is_ocr"] is True
     assert payload["page_range"] == "1-20"
@@ -33,14 +33,14 @@ def test_standard_upload_uses_bearer_header_and_page_ranges():
     client = MinerUClient(api_key="secret-for-test", api_url="https://mineru.net/api/v4")
     client._session = MagicMock()
     client._session.headers = {"Authorization": "Bearer secret-for-test"}
-    client._session.post.return_value = _api_response({"batch_id": "batch-1", "file_urls": ["https://upload.test/file"]})
+    client._session.request.return_value = _api_response({"batch_id": "batch-1", "file_urls": ["https://upload.test/file"]})
 
     task_id, _ = client._request_upload_url(SAMPLE_PDF, "21-40")
 
     assert client.mode == APIMode.STANDARD
     assert task_id == "batch-1"
     assert client._session.headers["Authorization"] == "Bearer secret-for-test"
-    assert client._session.post.call_args.kwargs["json"]["files"][0]["page_ranges"] == "21-40"
+    assert client._session.request.call_args.kwargs["json"]["files"][0]["page_ranges"] == "21-40"
 
 
 def test_large_pdf_has_one_marker_per_page_and_reports_outer_ranges(monkeypatch):

@@ -20,6 +20,13 @@ from src.core.models.document import ConversionMetrics, DocumentResult
 
 logger = logging.getLogger("eraserid.mineru")
 
+# --- Hardening: limites de segurança para download de resultados ---
+# Documentos jurídicos tipicamente produzem Markdown de 1-10 MB.
+# O dobro é um limite generoso que protege contra ZIP bombs.
+MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024       # 200 MB — tamanho máximo do download comprimido
+MAX_DECOMPRESSED_BYTES = 500 * 1024 * 1024    # 500 MB — tamanho máximo descomprimido
+MAX_ZIP_MEMBERS = 1000                         # limite de membros no ZIP
+
 
 class MinerUConfigError(Exception):
     pass
@@ -54,6 +61,8 @@ class MinerUClient:
         ".tiff", ".tif",
     })
     PAGE_LIMIT = 20
+    MAX_RETRIES = 3
+    RETRY_BASE_DELAY = 1.0  # segundos
 
     def __init__(self, api_key: Optional[str] = None, api_url: Optional[str] = None,
                  timeout: int = 60, mode: Optional[APIMode] = None,
@@ -88,6 +97,56 @@ class MinerUClient:
         parsed = urlparse(self._api_url)
         return f"{parsed.scheme}://{parsed.netloc}"
 
+    # --- Hardening P5: validação de scheme HTTPS ---
+    @staticmethod
+    def _validate_url_scheme(url: str, label: str) -> None:
+        """Rejeita URLs que não utilizam HTTPS."""
+        parsed = urlparse(url)
+        if parsed.scheme.lower() != "https":
+            raise MinerUAPIError(
+                f"URL de {label} não utiliza HTTPS: {parsed.scheme}://... "
+                "Apenas HTTPS é aceito por segurança."
+            )
+
+    # --- Hardening P7: retry com backoff para HTTP 429 ---
+    def _request_with_retry(
+        self, method: str, url: str, **kwargs
+    ) -> requests.Response:
+        """Executa HTTP com retry automático para 429 (rate limit).
+
+        Respeita Retry-After quando fornecido pela API.
+        """
+        last_exc: requests.RequestException | None = None
+        for attempt in range(self.MAX_RETRIES):
+            try:
+                response = self._session.request(method, url, **kwargs)
+                if response.status_code != 429:
+                    return response
+                # 429: extrair delay do Retry-After ou usar backoff exponencial
+                retry_after = response.headers.get("Retry-After")
+                if retry_after:
+                    try:
+                        delay = float(retry_after)
+                    except ValueError:
+                        delay = self.RETRY_BASE_DELAY * (2 ** attempt)
+                else:
+                    delay = self.RETRY_BASE_DELAY * (2 ** attempt)
+                logger.warning(
+                    "Rate limit (429). Tentativa %d/%d. Retry em %.1fs",
+                    attempt + 1, self.MAX_RETRIES, delay,
+                )
+                time.sleep(delay)
+            except requests.RequestException as exc:
+                last_exc = exc
+                delay = self.RETRY_BASE_DELAY * (2 ** attempt)
+                time.sleep(delay)
+        if last_exc:
+            raise MinerUAPIError("Falha de conexão após múltiplas tentativas") from last_exc
+        raise MinerUAPIError(
+            f"Limite de requisições da API MinerU excedido "
+            f"(após {self.MAX_RETRIES} tentativas)"
+        )
+
     def _response_data(self, response: requests.Response, context: str) -> dict:
         try:
             data = response.json()
@@ -97,8 +156,6 @@ class MinerUClient:
             raise MinerUAPIError("Chave de API inválida ou expirada. Verifique MINERU_API_KEY no .env")
         if response.status_code == 413:
             raise MinerUAPIError("Arquivo muito grande para a API MinerU")
-        if response.status_code == 429:
-            raise MinerUAPIError("Limite de requisições da API MinerU excedido")
         if response.status_code >= 400:
             raise MinerUAPIError(f"Erro da API durante {context}: HTTP {response.status_code}")
         if data.get("code", 0) != 0:
@@ -119,7 +176,7 @@ class MinerUClient:
             if page_range:
                 payload["page_range"] = page_range
         try:
-            response = self._session.post(endpoint, json=payload, timeout=self._timeout)
+            response = self._request_with_retry("POST", endpoint, json=payload, timeout=self._timeout)
         except requests.RequestException as exc:
             raise MinerUAPIError("Falha ao solicitar URL de upload") from exc
         data = self._response_data(response, "solicitação de upload").get("data", {})
@@ -127,13 +184,15 @@ class MinerUClient:
         upload_url = ((data.get("file_urls") or [None])[0] if self._mode == APIMode.STANDARD else data.get("file_url"))
         if not task_id or not upload_url:
             raise MinerUAPIError("Resposta da API não contém task_id ou URL de upload")
+        self._validate_url_scheme(upload_url, "upload")
         return task_id, upload_url
 
     def _upload(self, file_path: Path, upload_url: str) -> None:
         self._emit("uploading", file=file_path.name)
+        self._validate_url_scheme(upload_url, "upload")
         try:
             with file_path.open("rb") as source:
-                response = requests.put(upload_url, data=source, timeout=self._timeout)
+                response = self._session.put(upload_url, data=source, timeout=self._timeout)
         except requests.RequestException as exc:
             raise MinerUAPIError("Falha ao enviar arquivo ao MinerU") from exc
         if response.status_code not in (200, 201):
@@ -144,7 +203,7 @@ class MinerUClient:
                     if self._mode == APIMode.STANDARD
                     else f"{self._agent_base_url()}/api/v1/agent/parse/{task_id}")
         try:
-            response = self._session.get(endpoint, timeout=self._timeout)
+            response = self._request_with_retry("GET", endpoint, timeout=self._timeout)
         except requests.RequestException as exc:
             raise MinerUAPIError("Falha ao consultar processamento MinerU") from exc
         return self._response_data(response, "consulta de status").get("data", {})
@@ -169,21 +228,89 @@ class MinerUClient:
         raise MinerUConversionError(f"Tempo máximo de espera ({max_wait}s) excedido")
 
     def _download(self, result_url: str) -> str:
+        """Baixa o resultado do MinerU com proteção contra ZIP bombs.
+
+        Streaming + verificação de tamanho em múltiplas camadas:
+        1. Content-Length (se disponível)
+        2. Bytes lidos em streaming
+        3. Tamanho descomprimido do ZIP
+        """
         self._emit("downloading")
+        self._validate_url_scheme(result_url, "resultado")
         try:
-            response = requests.get(result_url, timeout=self._timeout)
+            response = requests.get(result_url, stream=True, timeout=self._timeout)
         except requests.RequestException as exc:
             raise MinerUAPIError("Falha ao baixar resultado do MinerU") from exc
         if response.status_code != 200:
             raise MinerUAPIError(f"Falha ao baixar resultado: HTTP {response.status_code}")
+
+        # --- P1: Verificação de Content-Length ---
+        content_length = response.headers.get("Content-Length")
+        if content_length:
+            try:
+                total = int(content_length)
+                if total > MAX_DOWNLOAD_BYTES:
+                    response.close()
+                    raise MinerUAPIError(
+                        f"Resultado excede o limite de {MAX_DOWNLOAD_BYTES // (1024*1024)} MB "
+                        f"({total // (1024*1024)} MB recebido)"
+                    )
+            except ValueError:
+                pass  # Content-Length inválido — Continua com streaming
+
         if not result_url.lower().endswith(".zip"):
-            return response.text
+            # --- P6: Streaming para conteúdo não-ZIP ---
+            chunks: list[str] = []
+            total_read = 0
+            for chunk in response.iter_content(chunk_size=64 * 1024, decode_unicode=True):
+                if chunk:
+                    total_read += len(chunk)
+                    if total_read > MAX_DECOMPRESSED_BYTES:
+                        response.close()
+                        raise MinerUAPIError(
+                            f"Conteúdo excede o limite de {MAX_DECOMPRESSED_BYTES // (1024*1024)} MB"
+                        )
+                    chunks.append(chunk)
+            response.close()
+            return "".join(chunks)
+
+        # --- P1+P6: ZIP com streaming + verificação de segurança ---
+        raw_chunks: list[bytes] = []
+        total_read = 0
+        for chunk in response.iter_content(chunk_size=64 * 1024):
+            if chunk:
+                total_read += len(chunk)
+                if total_read > MAX_DOWNLOAD_BYTES:
+                    response.close()
+                    raise MinerUAPIError(
+                        f"ZIP excede o limite de download ({MAX_DOWNLOAD_BYTES // (1024*1024)} MB)"
+                    )
+                raw_chunks.append(chunk)
+        response.close()
+
+        raw_zip = b"".join(raw_chunks)
         try:
-            with zipfile.ZipFile(BytesIO(response.content)) as archive:
-                member = next((name for name in archive.namelist() if name.endswith("full.md")), None)
-                if not member:
+            with zipfile.ZipFile(BytesIO(raw_zip)) as archive:
+                # Verificar número de membros
+                if len(archive.namelist()) > MAX_ZIP_MEMBERS:
+                    raise MinerUAPIError(
+                        f"ZIP contém {len(archive.namelist())} membros "
+                        f"(limite: {MAX_ZIP_MEMBERS})"
+                    )
+                member_name = next(
+                    (name for name in archive.namelist() if name.endswith("full.md")),
+                    None,
+                )
+                if not member_name:
                     raise MinerUAPIError("Resultado MinerU não contém full.md")
-                return archive.read(member).decode("utf-8")
+                # Verificar tamanho descomprimido antes de ler
+                member_info = archive.getinfo(member_name)
+                if member_info.file_size > MAX_DECOMPRESSED_BYTES:
+                    raise MinerUAPIError(
+                        f"Arquivo full.md excede o limite de {MAX_DECOMPRESSED_BYTES // (1024*1024)} MB "
+                        f"({member_info.file_size // (1024*1024)} MB)"
+                    )
+                return archive.read(member_name).decode("utf-8")
         except zipfile.BadZipFile as exc:
             raise MinerUAPIError("Resultado MinerU não é um ZIP válido") from exc
 
@@ -194,8 +321,10 @@ class MinerUClient:
 
     def _page_count(self, file_path: Path) -> int:
         try:
-            info = subprocess.run(["pdfinfo", str(file_path)], capture_output=True, text=True,
-                                  timeout=10, check=False)
+            info = subprocess.run(
+                ["pdfinfo", "--", str(file_path)],
+                capture_output=True, text=True, timeout=10, check=False,
+            )
             for line in info.stdout.splitlines():
                 if line.startswith("Pages:"):
                     return int(line.partition(":")[2].strip())
