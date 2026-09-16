@@ -3,7 +3,7 @@
 ## Memória Permanente do Projeto
 
 **Data de Criação:** 2026-07-07
-**Última Atualização:** 2026-07-07
+**Última Atualização:** 2026-07-20
 **Versão:** 1.0.0
 
 ---
@@ -51,6 +51,46 @@ Este documento é a memória permanente do projeto. Toda Sprint deverá atualiza
 - Registries como catálogos puros
 - Manter todas as funcionalidades existentes
 
+### 2026-07-20 - Sprint 3.1 — Auditoria de Conversão
+
+**Evento:** Medição objetiva da qualidade
+**Descrição:** Criar dataset de validação e medir onde conversão e anonimização falham
+**Entregas:**
+- Dataset `tests/laboratory/real_cases/` com 5 categorias documentais
+- Script `run_audit.py` com métricas automatizadas
+- Relatórios por documento (markdown, markdown_anon, conversion_report.json, summary.md)
+- Ranking `REAL_CASES_REPORT.md` (pior para melhor)
+**Resultados:**
+- Formatação média: 79.9%
+- Anonimização média: 66.7%
+- Documento pior conversão: contrato_consultoria (66.7%)
+- Top problema: spaCy não registrado no pipeline de produção
+
+### 2026-07-20 - Sprint 3.2 — Correção Guiada por Evidências
+
+**Evento:** Correção dos problemas encontrados na Sprint 3.1
+**Descrição:** Corrigir exclusivamente os problemas medidos, sem novas funcionalidades
+**Entregas:**
+- `SpacyConnector` registrado no pipeline (`ui/app.py`)
+- Heurísticas de markdown no `PyMuPDFConnector` (títulos, listas, numeração)
+- Auditoria atualizada para usar pipeline completo
+**Resultados:**
+- Formatação média: 79.9% → **100.0%**
+- Anonimização média: 66.7% → **88.8%**
+- contrato_consultoria: 66.7% → **100.0%** (formatação)
+- 278 testes passando, lint limpo
+
+### 2026-07-20 - Sprint 3.3 — UX e Limpeza da Saída
+
+**Evento:** Simplificação da experiência do usuário
+**Descrição:** Saída limpa por padrão, diagnósticos opcionais
+**Entregas:**
+- Checkbox "Exportar diagnósticos" na UI (desmarcado por padrão)
+- Diagnósticos salvos em `diagnostics/` subpasta (quality.json, validation.json)
+- YAML desmarcado por padrão
+- Nenhum JSON gerado no modo padrão
+**Resultado:** Usuário final enxerga apenas `.md` e `_anon.md`
+
 ---
 
 ## Decisões Importantes
@@ -78,6 +118,22 @@ Este documento é a memória permanente do projeto. Toda Sprint deverá atualiza
 **Decisão:** Criar interfaces (Protocol) para todos os módulos
 **Consequências:** Substituição fácil, testes com mocks
 **Status:** Proposta
+
+### DEC-004: Anonimização em 3 Camadas
+
+**Data:** 2026-07-20
+**Contexto:** spaCy não estava integrado ao pipeline de produção
+**Decisão:** Pipeline de anonimização: RegexConnector → SpacyConnector → LegalContextRecognizer
+**Consequências:** Captura entidades regex (CPF, CNPJ...) + NER (pessoas, orgs, locais) + contexto jurídico
+**Status:** Implementada
+
+### DEC-005: Saída Limpa por Padrão
+
+**Data:** 2026-07-20
+**Contexto:** Usuário final não precisa de JSONs de diagnóstico
+**Decisão:** Modo padrão gera apenas `.md` e `_anon.md`; diagnósticos em subpasta `diagnostics/` sob demanda
+**Consequências:** UX simplificada, sem poluição visual na pasta de saída
+**Status:** Implementada
 
 ---
 
@@ -162,11 +218,13 @@ Este documento é a memória permanente do projeto. Toda Sprint deverá atualiza
 
 | Métrica | Valor | Meta |
 |---------|-------|------|
-| Sprints Executadas | 1 | - |
-| Decisões Registradas | 4 | - |
+| Sprints Executadas | 4 | - |
+| Decisões Registradas | 6 | - |
 | Lições Aprendidas | 3 | - |
 | Problemas Encontrados | 3 | - |
-| Cobertura de Testes | 0% | 80% |
+| Cobertura de Testes | 278 testes | 80% |
+| Score Formatação | 100% | 90% |
+| Score Anonimização | 88.8% | 90% |
 
 ---
 
@@ -175,6 +233,7 @@ Este documento é a memória permanente do projeto. Toda Sprint deverá atualiza
 | Data | Autor | Descrição |
 |------|-------|-----------|
 | 2026-07-07 | MiMoCode | Criação do documento, Sprint 1 |
+| 2026-07-20 | MiMoCode | Sprints 3.1, 3.2, 3.3 — Auditoria, correções, UX |
 
 ---
 

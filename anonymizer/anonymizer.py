@@ -28,7 +28,19 @@ def anonimizar(texto):
 
             mapa[chave] = valor
 
-            return f"[{chave}]"
+            substituto = f"[{chave}]"
+
+            if match.start() > 0:
+                char_antes = texto[match.start() - 1]
+                if char_antes not in (" ", "\n", "\t", "(", "["):
+                    substituto = " " + substituto
+
+            if match.end() < len(texto):
+                char_depois = texto[match.end()]
+                if char_depois not in (" ", "\n", "\t", ")", "]", ".", ",", ";", ":", "!", "?"):
+                    substituto = substituto + " "
+
+            return substituto
 
         return regex.sub(repl, texto)
 

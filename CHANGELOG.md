@@ -13,6 +13,89 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 | 1.0.0 | 2026-07-09 | Release Estável |
 | 2.0.0 | 2026-07-14 | Arquitetura de Múltiplos Motores |
 | 3.0.0 | 2026-07-15 | Core Estabilizado — Pós-Validação |
+| 3.1.0 | 2026-07-20 | Auditoria de Conversão |
+| 3.2.0 | 2026-07-20 | Correção Guiada por Evidências |
+| 3.3.0 | 2026-07-20 | UX e Limpeza da Saída |
+
+---
+
+## [3.3.0] - 2026-07-20
+
+Sprint 3.3 — UX e Limpeza da Saída.
+
+### Saída
+
+- Saída padrão contém apenas `.md` e `_anon.md`
+- YAML desmarcado por padrão
+- Checkbox "Exportar diagnósticos" (desmarcado por padrão)
+- Diagnósticos em subpasta `diagnostics/` (quality.json, validation.json)
+- Nenhum JSON gerado no modo padrão
+
+### Arquivos Modificados
+
+- `ui/main_window.py` — Checkbox diagnósticos, YAML off por padrão
+- `src/services/pipeline_engine.py` — Diagnósticos condicionais a `config["diagnostics"]`
+
+---
+
+## [3.2.0] - 2026-07-20
+
+Sprint 3.2 — Correção Guiada por Evidências.
+
+### Anonimização
+
+- `SpacyConnector` registrado no pipeline de produção
+- Fluxo: RegexConnector → SpacyConnector → LegalContextRecognizer
+- Pessoas, organizações e localizações agora são anonimizadas via spaCy NER
+
+### Formatação
+
+- Heurísticas de markdown no `PyMuPDFConnector`
+- Títulos (linhas maiúsculas, padrão jurídico) → `# Title` / `## Title`
+- Sub-itens (4.1, 5.2) → `- 4.1 item`
+- Itens numerados → `1. item`
+
+### Resultados
+
+| Métrica | Antes | Depois |
+|---------|-------|--------|
+| Formatação média | 79.9% | 100.0% |
+| Anonimização média | 66.7% | 88.8% |
+| contrato_consultoria (fmt) | 66.7% | 100.0% |
+
+### Arquivos Modificados
+
+- `ui/app.py` — Import e registro de `SpacyConnector`
+- `src/connectors/local/pymupdf_connector.py` — `_aplicar_heuristicas_markdown()`
+- `tests/laboratory/real_cases/run_audit.py` — Pipeline completo na auditoria
+
+---
+
+## [3.1.0] - 2026-07-20
+
+Sprint 3.1 — Auditoria de Conversão.
+
+### Dataset
+
+- `tests/laboratory/real_cases/` — 5 PDFs em 5 categorias
+- Categorias: peticoes, mandados, acordaos, procuracoes, matriculas, inventarios, contratos, sentencas
+
+### Auditoria
+
+- Script `run_audit.py` com métricas automatizadas
+- Métricas: páginas, linhas, caracteres, tempo, entidades Regex, entidades spaCy
+- Scores: formatação (6 itens) e anonimização (9 itens)
+
+### Relatórios
+
+- `reports/case_reports/` — Relatórios por documento
+- `REAL_CASES_REPORT.md` — Ranking geral
+
+### Resultados Iniciais
+
+- Formatação média: 79.9%
+- Anonimização média: 66.7%
+- Problema principal: spaCy não registrado no pipeline
 
 ---
 

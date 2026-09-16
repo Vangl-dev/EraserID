@@ -104,13 +104,13 @@ class TestMinerUEngine:
         engine = MinerUEngine()
         assert ".pdf" in engine.supported_formats
 
-    def test_can_convert_returns_false(self):
+    def test_can_convert_pdf(self):
         engine = MinerUEngine()
-        assert engine.can_convert(Path("test.pdf")) is False
+        assert engine.can_convert(Path("test.pdf")) is True
 
-    def test_convert_raises_not_implemented(self):
+    def test_convert_validates_missing_file_before_api_call(self):
         engine = MinerUEngine()
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(FileNotFoundError):
             engine.convert(Path("test.pdf"))
 
 

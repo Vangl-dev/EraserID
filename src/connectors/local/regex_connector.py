@@ -45,6 +45,44 @@ CNH = re.compile(r"\b\d{3}\.\d{6}\.\d{3}-?\d{2}\b")
 IP_ADDRESS = re.compile(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b")
 
 
+EXCLUDED_TERMS = {
+    "juízo", "juiz", "juíza", "juiza",
+    "excelência", "excelencia",
+    "meritíssimo", "meritissimo",
+    "vara", "tribunal", "foro", "comarca",
+    "doutor", "doutora", "dr", "dra",
+    "desembargador", "desembargadora",
+    "relator", "relatora",
+    "recorrente", "recorrido",
+    "recorrentes", "recorridos",
+    "apelante", "apelado",
+    "apelantes", "apelados",
+    "requerente", "requerido",
+    "requerentes", "requeridos",
+    "impetrante", "impetrado",
+    "exequente", "executado",
+    "executada",
+    "réu", "ré",
+    "autor", "autora",
+    "reclamante", "reclamado",
+    "reclamantes", "reclamados",
+    "advogado", "advogada",
+    "procurador", "procuradora",
+    "inventariante", "inventariados",
+    "outorgante", "outorgado",
+    "outorgantes", "outorgados",
+    "depoente",
+    "perito", "perita",
+    "vossa", "vossas",
+    "senhoria", "senhorio",
+    "ilustríssimo", "ilustrissima",
+    "magnífico", "magnifico",
+    "prezado", "prezada",
+    "prezados", "prezadas",
+    "muito", "moço", "moça",
+}
+
+
 class RegexConnector:
     @property
     def name(self) -> str:
@@ -143,7 +181,20 @@ class RegexConnector:
                 )
                 if prefixo not in stats.entities_found:
                     stats.entities_found.append(prefixo)
-                return f"[{chave}]"
+
+                substituto = f"[{chave}]"
+
+                if match.start() > 0:
+                    char_antes = texto[match.start() - 1]
+                    if char_antes not in (" ", "\n", "\t", "(", "["):
+                        substituto = " " + substituto
+
+                if match.end() < len(texto):
+                    char_depois = texto[match.end()]
+                    if char_depois not in (" ", "\n", "\t", ")", "]", ".", ",", ";", ":", "!", "?"):
+                        substituto = substituto + " "
+
+                return substituto
 
             return regex.sub(repl, texto)
 
@@ -262,43 +313,39 @@ class SpacyConnector:
         }
 
         excluded_words = {
-            "PESSOA",
-            "EMPRESA",
-            "LOCAL",
-            "RG",
-            "CPF",
-            "CNPJ",
-            "OAB",
-            "EMAIL",
-            "TELEFONE",
-            "PROCESSO",
-            "ACAO",
-            "INDENIZACAO",
-            "Vossa",
-            "Excelencia",
-            "Merito",
-            "Justica",
-            "Direito",
-            "Art",
-            "Inciso",
-            "Paragrafo",
-            "Alinea",
-            "Letra",
+            "PESSOA", "EMPRESA", "LOCAL",
+            "RG", "CPF", "CNPJ", "OAB", "EMAIL", "TELEFONE", "PROCESSO",
+            "ACAO", "INDENIZACAO",
+            "Vossa", "Excelencia", "Merito", "Justica", "Direito",
+            "Art", "Inciso", "Paragrafo", "Alinea", "Letra",
             "Vossa Excelencia",
-            "RG n.",
-            "CPF/MF",
-            "CNPJ sob",
-            "RECLAMANTE",
-            "RECLAMADO",
-            "ADVOCADO",
-            "EXMO",
-            "SR",
-            "DR",
-            "JUIZ",
-            "VARA",
-            "FORO",
-            "COMARCA",
-            "REGIONAL",
+            "RG n.", "CPF/MF", "CNPJ sob",
+            "RECLAMANTE", "RECLAMADO", "ADVOCADO",
+            "EXMO", "SR", "DR",
+            "JUIZ", "VARA", "FORO", "COMARCA", "REGIONAL",
+            "Juizo", "Juiz", "Juiza", "Juízo", "Juíza",
+            "Excelencia", "Excelência",
+            "Meritissimo", "Meritíssimo",
+            "Tribunal", "Desembargador", "Desembargadora",
+            "Relator", "Relatora",
+            "Recorrente", "Recorrido", "Recorrentes", "Recorridos",
+            "Apelante", "Apelado", "Apelantes", "Apelados",
+            "Requerente", "Requerido", "Requerentes", "Requeridos",
+            "Impetrante", "Impetrado",
+            "Exequente", "Executado", "Executada",
+            "Reu", "Réu", "Re", "Ré",
+            "Autor", "Autora",
+            "Reclamante", "Reclamado", "Reclamantes", "Reclamados",
+            "Advogado", "Advogada",
+            "Procurador", "Procuradora",
+            "Inventariante", "Inventariados",
+            "Outorgante", "Outorgado", "Outorgantes", "Outorgados",
+            "Depoente",
+            "Perito", "Perita",
+            "Ilustrissimo", "Ilustríssimo",
+            "Doutor", "Doutora",
+            "Prezado", "Prezada", "Prezados", "Prezadas",
+            "Senhoria", "Senhorio",
         }
 
         contador = {}
@@ -320,12 +367,14 @@ class SpacyConnector:
 
                 text_to_replace = ent.text.strip()
 
-                if text_to_replace in excluded_words or len(text_to_replace) <= 2:
+                if (
+                    text_to_replace in excluded_words
+                    or text_to_replace.upper() in excluded_words
+                    or text_to_replace.lower() in excluded_words
+                    or text_to_replace.capitalize() in excluded_words
+                    or len(text_to_replace) <= 2
+                ):
                     discarded.append((text_to_replace, ent.label_, "excluded_or_short"))
-                    continue
-
-                if text_to_replace.upper() in excluded_words:
-                    discarded.append((text_to_replace, ent.label_, "excluded_upper"))
                     continue
 
                 already_replaced = False
@@ -371,6 +420,11 @@ class SpacyConnector:
 
         replacements.sort(key=lambda x: x[0], reverse=True)
         for start, end, replacement in replacements:
-            texto = texto[:start] + replacement + texto[end:]
+            substituto = replacement
+            if start > 0 and texto[start - 1] not in (" ", "\n", "\t", "(", "["):
+                substituto = " " + substituto
+            if end < len(texto) and texto[end] not in (" ", "\n", "\t", ")", "]", ".", ",", ";", ":", "!", "?"):
+                substituto = substituto + " "
+            texto = texto[:start] + substituto + texto[end:]
 
         return texto, mapa, stats

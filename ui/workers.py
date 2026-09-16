@@ -9,6 +9,7 @@ from src.core.models.document import DocumentResult, AnonymizationState
 class WorkerArquivo(QThread):
     resultado = Signal(dict)
     erro = Signal(str)
+    progresso = Signal(str, object)
 
     def __init__(
         self,
@@ -24,10 +25,12 @@ class WorkerArquivo(QThread):
     def run(self):
         try:
             file_path = Path(self._arquivo)
+            config = dict(self._config)
+            config["progress_callback"] = lambda etapa, dados: self.progresso.emit(etapa, dados)
             resultado = self._service.process_file(
                 file_path,
-                self._config.get("workflow", "conversion"),
-                self._config,
+                config.get("workflow", "conversion"),
+                config,
             )
             self.resultado.emit(self._to_dict(resultado))
         except Exception as e:
@@ -36,7 +39,11 @@ class WorkerArquivo(QThread):
     def _to_dict(self, doc: DocumentResult) -> dict:
         result = {}
         exports = self._config.get("exports", {})
-        output_path = self._config.get("output_path", Path("output"))
+        output_path = Path(
+            doc.metadata.get("output_dir")
+            or self._config.get("output_path")
+            or doc.original_path.parent
+        )
         stem = doc.original_path.stem
 
         if exports.get("markdown", True):
@@ -56,6 +63,11 @@ class WorkerArquivo(QThread):
             yaml_path = output_path / f"{stem}.yaml"
             if yaml_path.exists():
                 result["yaml"] = str(yaml_path)
+
+        validation_path = doc.metadata.get("validation_file")
+        if validation_path and Path(validation_path).exists():
+            result["validation"] = validation_path
+        result["output_dir"] = str(output_path)
 
         stats = doc.metadata.get("anonymization_stats", {})
         if stats:

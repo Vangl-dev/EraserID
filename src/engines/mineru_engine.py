@@ -1,20 +1,247 @@
-from pathlib import Path
+"""Conversão oficial de documentos pela API MinerU."""
 
-from src.core.models.document import DocumentResult
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+import time
+import zipfile
+from enum import Enum
+from io import BytesIO
+from pathlib import Path
+from typing import Callable, Optional
+from urllib.parse import urlparse
+
+import requests
+from dotenv import load_dotenv
+
+from src.core.models.document import ConversionMetrics, DocumentResult
+
+logger = logging.getLogger("eraserid.mineru")
+
+
+class MinerUConfigError(Exception):
+    pass
+
+
+class MinerUAPIError(Exception):
+    pass
+
+
+class MinerUConversionError(Exception):
+    pass
+
+
+class APIMode(str, Enum):
+    STANDARD = "standard"
+    AGENT = "agent"
+
+
+ProgressCallback = Callable[[str, dict], None]
+
+
+class MinerUClient:
+    """Cliente MinerU: .env, URL assinada, upload, polling e download.
+
+    A chave é lida apenas de MINERU_API_KEY e nunca é incluída em logs.
+    Sem chave, a Agent API é usada com OCR em português habilitado.
+    """
+
+    VALID_FORMATS = frozenset({
+        ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx",
+        ".png", ".jpg", ".jpeg", ".jp2", ".webp", ".gif", ".bmp",
+        ".tiff", ".tif",
+    })
+    PAGE_LIMIT = 20
+
+    def __init__(self, api_key: Optional[str] = None, api_url: Optional[str] = None,
+                 timeout: int = 60, mode: Optional[APIMode] = None,
+                 progress_callback: Optional[ProgressCallback] = None) -> None:
+        load_dotenv(override=False)
+        self._api_key = api_key if api_key is not None else os.environ.get("MINERU_API_KEY", "")
+        self._api_url = (api_url or os.environ.get("MINERU_API_URL", "https://mineru.net/api/v4")).rstrip("/")
+        self._timeout = timeout
+        self._mode = mode or (APIMode.STANDARD if self._api_key else APIMode.AGENT)
+        self._progress = progress_callback
+        self._session = requests.Session()
+        if self._mode == APIMode.STANDARD:
+            self._session.headers.update({"Authorization": f"Bearer {self._api_key}"})
+        self._session.headers.update({"Content-Type": "application/json"})
+        logger.info("Cliente MinerU inicializado (modo: %s)", self._mode.value)
+
+    @property
+    def mode(self) -> APIMode:
+        return self._mode
+
+    def _emit(self, stage: str, **data) -> None:
+        if self._progress:
+            self._progress(stage, data)
+
+    def _validate_file(self, file_path: Path) -> None:
+        if not file_path.is_file():
+            raise FileNotFoundError(f"Arquivo não encontrado: {file_path}")
+        if file_path.suffix.lower() not in self.VALID_FORMATS:
+            raise ValueError(f"Formato não suportado: {file_path.suffix}")
+
+    def _agent_base_url(self) -> str:
+        parsed = urlparse(self._api_url)
+        return f"{parsed.scheme}://{parsed.netloc}"
+
+    def _response_data(self, response: requests.Response, context: str) -> dict:
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise MinerUAPIError(f"Resposta inválida durante {context}: HTTP {response.status_code}") from exc
+        if response.status_code == 401:
+            raise MinerUAPIError("Chave de API inválida ou expirada. Verifique MINERU_API_KEY no .env")
+        if response.status_code == 413:
+            raise MinerUAPIError("Arquivo muito grande para a API MinerU")
+        if response.status_code == 429:
+            raise MinerUAPIError("Limite de requisições da API MinerU excedido")
+        if response.status_code >= 400:
+            raise MinerUAPIError(f"Erro da API durante {context}: HTTP {response.status_code}")
+        if data.get("code", 0) != 0:
+            raise MinerUAPIError(f"Erro da API durante {context}: {data.get('msg', 'erro desconhecido')}")
+        return data
+
+    def _request_upload_url(self, file_path: Path, page_range: str | None = None) -> tuple[str, str]:
+        if self._mode == APIMode.STANDARD:
+            file_data: dict[str, str] = {"name": file_path.name}
+            if page_range:
+                file_data["page_ranges"] = page_range
+            endpoint = f"{self._api_url}/api/v4/file-urls/batch"
+            payload = {"files": [file_data], "model_version": "vlm"}
+        else:
+            endpoint = f"{self._agent_base_url()}/api/v1/agent/parse/file"
+            payload = {"file_name": file_path.name, "language": "pt", "is_ocr": True,
+                       "enable_table": True, "enable_formula": True}
+            if page_range:
+                payload["page_range"] = page_range
+        try:
+            response = self._session.post(endpoint, json=payload, timeout=self._timeout)
+        except requests.RequestException as exc:
+            raise MinerUAPIError("Falha ao solicitar URL de upload") from exc
+        data = self._response_data(response, "solicitação de upload").get("data", {})
+        task_id = data.get("batch_id") if self._mode == APIMode.STANDARD else data.get("task_id")
+        upload_url = ((data.get("file_urls") or [None])[0] if self._mode == APIMode.STANDARD else data.get("file_url"))
+        if not task_id or not upload_url:
+            raise MinerUAPIError("Resposta da API não contém task_id ou URL de upload")
+        return task_id, upload_url
+
+    def _upload(self, file_path: Path, upload_url: str) -> None:
+        self._emit("uploading", file=file_path.name)
+        try:
+            with file_path.open("rb") as source:
+                response = requests.put(upload_url, data=source, timeout=self._timeout)
+        except requests.RequestException as exc:
+            raise MinerUAPIError("Falha ao enviar arquivo ao MinerU") from exc
+        if response.status_code not in (200, 201):
+            raise MinerUAPIError(f"Falha no upload: HTTP {response.status_code}")
+
+    def _status(self, task_id: str) -> dict:
+        endpoint = (f"{self._api_url}/api/v4/extract-results/batch/{task_id}"
+                    if self._mode == APIMode.STANDARD
+                    else f"{self._agent_base_url()}/api/v1/agent/parse/{task_id}")
+        try:
+            response = self._session.get(endpoint, timeout=self._timeout)
+        except requests.RequestException as exc:
+            raise MinerUAPIError("Falha ao consultar processamento MinerU") from exc
+        return self._response_data(response, "consulta de status").get("data", {})
+
+    def _wait(self, task_id: str, poll_interval: float = 2.0, max_wait: float = 300.0) -> str:
+        started = time.monotonic()
+        self._emit("processing", task_id=task_id)
+        while time.monotonic() - started < max_wait:
+            data = self._status(task_id)
+            if self._mode == APIMode.STANDARD:
+                result = (data.get("extract_result") or [{}])[0]
+                state, result_url, error = result.get("state"), result.get("full_zip_url"), result.get("err_msg")
+            else:
+                state, result_url, error = data.get("state"), data.get("markdown_url"), data.get("err_msg")
+            if state == "done":
+                if not result_url:
+                    raise MinerUAPIError("Processamento concluído sem URL de resultado")
+                return result_url
+            if state == "failed":
+                raise MinerUConversionError(f"MinerU não conseguiu processar o documento: {error or 'erro desconhecido'}")
+            time.sleep(poll_interval)
+        raise MinerUConversionError(f"Tempo máximo de espera ({max_wait}s) excedido")
+
+    def _download(self, result_url: str) -> str:
+        self._emit("downloading")
+        try:
+            response = requests.get(result_url, timeout=self._timeout)
+        except requests.RequestException as exc:
+            raise MinerUAPIError("Falha ao baixar resultado do MinerU") from exc
+        if response.status_code != 200:
+            raise MinerUAPIError(f"Falha ao baixar resultado: HTTP {response.status_code}")
+        if not result_url.lower().endswith(".zip"):
+            return response.text
+        try:
+            with zipfile.ZipFile(BytesIO(response.content)) as archive:
+                member = next((name for name in archive.namelist() if name.endswith("full.md")), None)
+                if not member:
+                    raise MinerUAPIError("Resultado MinerU não contém full.md")
+                return archive.read(member).decode("utf-8")
+        except zipfile.BadZipFile as exc:
+            raise MinerUAPIError("Resultado MinerU não é um ZIP válido") from exc
+
+    def _convert_range(self, file_path: Path, page_range: str | None = None) -> str:
+        task_id, upload_url = self._request_upload_url(file_path, page_range)
+        self._upload(file_path, upload_url)
+        return self._download(self._wait(task_id))
+
+    def _page_count(self, file_path: Path) -> int:
+        try:
+            info = subprocess.run(["pdfinfo", str(file_path)], capture_output=True, text=True,
+                                  timeout=10, check=False)
+            for line in info.stdout.splitlines():
+                if line.startswith("Pages:"):
+                    return int(line.partition(":")[2].strip())
+        except FileNotFoundError as exc:
+            raise MinerUConversionError("pdfinfo é necessário para dividir PDFs grandes") from exc
+        raise MinerUConversionError("Não foi possível detectar o número de páginas do PDF")
+
+    def _convert_paginated_pdf(self, file_path: Path) -> str:
+        """Converte PDF preservando um marcador inequívoco por página.
+
+        MinerU limita solicitações a faixas de páginas, mas não devolve
+        fronteiras de página estáveis no Markdown. Para preservar a origem de
+        cada trecho, cada página é solicitada individualmente; os grupos de no
+        máximo ``PAGE_LIMIT`` páginas continuam sendo reportados como faixas.
+        """
+        total_pages = self._page_count(file_path)
+        ranges = [f"{start}-{min(start + self.PAGE_LIMIT - 1, total_pages)}"
+                  for start in range(1, total_pages + 1, self.PAGE_LIMIT)]
+        parts = []
+        for index, chunk_range in enumerate(ranges, 1):
+            start, end = (int(value) for value in chunk_range.split("-", 1))
+            self._emit("chunk", current=index, total=len(ranges), page_range=chunk_range)
+            for page in range(start, end + 1):
+                page_range = f"{page}-{page}"
+                parts.append(f"<!-- PAGE:{page} -->\n\n{self._convert_range(file_path, page_range)}")
+        return "\n\n---\n\n".join(parts)
+
+    def convert(self, file_path: Path) -> str:
+        self._validate_file(file_path)
+        self._emit("converting", file=file_path.name)
+        if file_path.suffix.lower() == ".pdf" and self._page_count(file_path) > 1:
+            return self._convert_paginated_pdf(file_path)
+        try:
+            markdown = self._convert_range(file_path)
+        except MinerUConversionError as exc:
+            if file_path.suffix.lower() == ".pdf" and any(term in str(exc).lower() for term in ("limit", "exceed")):
+                return self._convert_paginated_pdf(file_path)
+            raise
+        return "<!-- PAGE:1 -->\n\n" + markdown if file_path.suffix.lower() == ".pdf" else markdown
 
 
 class MinerUEngine:
-    """Motor de conversão via MinerU (placeholder).
+    """Adaptador MinerU para o modelo ``DocumentResult`` do aplicativo."""
 
-    Futuro motor para documentos complexos com layout avançado.
-    Requer validação de viabilidade antes da implementação.
-
-    Critérios de viabilidade:
-    - Funcionamento offline
-    - Tamanho aceitável do modelo
-    - Performance em CPU
-    - Licença compatível
-    """
+    def __init__(self, **client_options) -> None:
+        self._client_options = client_options
 
     @property
     def name(self) -> str:
@@ -22,10 +249,20 @@ class MinerUEngine:
 
     @property
     def supported_formats(self) -> set[str]:
-        return {".pdf"}
-
-    def convert(self, file_path: Path) -> DocumentResult:
-        raise NotImplementedError("MinerU engine não implementado")
+        return set(MinerUClient.VALID_FORMATS)
 
     def can_convert(self, file_path: Path) -> bool:
-        return False
+        return file_path.suffix.lower() in self.supported_formats
+
+    def convert(self, file_path: Path) -> DocumentResult:
+        started = time.monotonic()
+        content = MinerUClient(**self._client_options).convert(file_path)
+        pages = content.count("<!-- PAGE:") or 1
+        return DocumentResult(
+            original_path=file_path, content=content,
+            metadata={"connector": self.name, "ocr_language": "pt", "ocr_enabled": True},
+            metrics=ConversionMetrics(pages_detected=pages, pages_processed=pages,
+                characters_extracted=len(content), lines=content.count("\n") + 1,
+                words=len(content.split()), processing_time=time.monotonic() - started,
+                method_used=self.name),
+        )

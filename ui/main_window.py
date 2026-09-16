@@ -2,101 +2,99 @@ import os
 import sys
 import subprocess
 import time
+from enum import Enum, auto
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSettings
-from PySide6.QtGui import QGuiApplication, QPixmap
+from PySide6.QtCore import Qt, QSettings, QTimer
+from PySide6.QtGui import QKeySequence, QGuiApplication, QShortcut, QPixmap
 from PySide6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QLabel,
-    QFileDialog,
-    QCheckBox,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+    QFileDialog, QCheckBox, QStackedWidget, QSizePolicy,
 )
 
 from resources import resource_path
 from ui.widgets.components import (
-    CardWidget,
-    PrimaryButton,
-    SecondaryButton,
-    StatusBarWidget,
-    AboutDialog,
-    fade_in,
-    StatsWidget,
-    ResultsTableWidget,
+    CardWidget, PrimaryButton, SecondaryButton, StatusBarWidget,
+    AboutDialog, fade_in, ProcessingCard, CompletionCard,
+    ErrorCard, FilePreviewCard,
 )
 from ui.widgets.drop_area import DropArea
 from ui.design_system.typography import get_font
-from ui.design_system.spacing import MARGIN_L, MARGIN_XL
+from ui.design_system.spacing import (
+    MARGIN_XL, MARGIN_XXL, SPACING_L, SPACING_XL,
+)
 from ui.design_system.colors import Colors
 from src.services.processing_service import ProcessingService
+
+
+class AppState(Enum):
+    INITIAL = auto()
+    FILE_SELECTED = auto()
+    PROCESSING = auto()
+    COMPLETED = auto()
+    ERROR = auto()
 
 
 class MainWindow(QWidget):
     def __init__(self, processing_service: ProcessingService):
         super().__init__()
-        self._processing_service = processing_service
-        self.settings = QSettings("VanglDev", "EraserID")
+        self._service = processing_service
+        self._settings = QSettings("VanglDev", "EraserID")
         self.setWindowTitle("EraserID")
-        self.setMinimumSize(900, 650)
-        self.resize(1100, 750)
+        self.setMinimumSize(700, 520)
+        self.resize(860, 620)
 
-        self.setStyleSheet(f"""
-            QWidget {{
-                background-color: {Colors.Background.name()};
-                color: {Colors.TextPrimary.name()};
-                font-family: {get_font().family()};
-            }}
-        """)
-
-        pasta_salva = self.settings.value(
-            "pasta_saida",
-            str(Path.home() / "Documentos" / "EraserID"),
-        )
-        self.pasta_saida = Path(pasta_salva)
-        self.pasta_saida.mkdir(parents=True, exist_ok=True)
-
-        self.worker = None
-        self._ultimo_resultado = None
-        self._inicio_tempo = 0
-        self._stats = {}
+        self._state = AppState.INITIAL
+        self._worker = None
+        self._result = None
+        self._start_time = 0.0
+        self._current_file = None
+        self._output_dir = None
+        self._chunk_current = 0
+        self._chunk_total = 0
 
         self._build_ui()
-        self._restaurar_configuracoes()
+        self._restore_settings()
+        self._connect_signals()
+        self._apply_state()
 
     def _build_ui(self):
-        root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(0)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
+        self._build_header(root)
+        self._build_content(root)
+        self._build_status_bar(root)
+
+    def _build_header(self, root):
         header = QWidget()
-        header.setFixedHeight(64)
+        header.setFixedHeight(56)
         header.setStyleSheet(f"""
             QWidget {{
                 background-color: {Colors.Surface.name()};
                 border-bottom: 1px solid {Colors.SurfaceBorder.name()};
             }}
         """)
-        header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(MARGIN_XL, 0, MARGIN_XL, 0)
+        hlayout = QHBoxLayout(header)
+        hlayout.setContentsMargins(MARGIN_XXL, 0, MARGIN_XXL, 0)
 
         icon_lbl = QLabel()
         pix = QPixmap(resource_path("icon.png")).scaled(
-            24, 24, Qt.KeepAspectRatio, Qt.SmoothTransformation
+            22, 22, Qt.KeepAspectRatio, Qt.SmoothTransformation
         )
         icon_lbl.setPixmap(pix)
-        header_layout.addWidget(icon_lbl)
+        hlayout.addWidget(icon_lbl)
 
-        title_lbl = QLabel("EraserID")
-        title_lbl.setFont(get_font(14, bold=True))
-        title_lbl.setStyleSheet(f"color: {Colors.TextPrimary.name()};")
-        header_layout.addWidget(title_lbl)
+        title = QLabel("EraserID")
+        title.setFont(get_font(13, bold=True))
+        title.setStyleSheet(f"color: {Colors.TextPrimary.name()};")
+        hlayout.addWidget(title)
 
-        header_layout.addStretch()
+        hlayout.addStretch()
 
-        about_btn = SecondaryButton("Sobre", "help-about")
-        about_btn.setFixedSize(80, 32)
+        about_btn = SecondaryButton("Sobre")
+        about_btn.setFixedSize(72, 28)
         about_btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: transparent;
@@ -110,489 +108,580 @@ class MainWindow(QWidget):
                 border: none;
             }}
         """)
-        about_btn.clicked.connect(self.show_about)
-        header_layout.addWidget(about_btn)
+        about_btn.clicked.connect(self._show_about)
+        hlayout.addWidget(about_btn)
 
-        root_layout.addWidget(header)
+        root.addWidget(header)
 
+    def _build_content(self, root):
         content = QWidget()
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(MARGIN_XL, MARGIN_XL, MARGIN_XL, MARGIN_XL)
-        content_layout.setSpacing(MARGIN_L)
+        content_layout.setContentsMargins(MARGIN_XXL, MARGIN_XL, MARGIN_XXL, MARGIN_XL)
+        content_layout.setSpacing(0)
 
-        top_row = QWidget()
-        top_layout = QHBoxLayout(top_row)
-        top_layout.setContentsMargins(0, 0, 0, 0)
-        top_layout.setSpacing(MARGIN_XL)
+        self._stack = QStackedWidget()
+        content_layout.addWidget(self._stack, 1)
 
-        left = QWidget()
-        left_layout = QVBoxLayout(left)
-        left_layout.setContentsMargins(0, 0, 0, 0)
-        left_layout.setSpacing(MARGIN_L)
+        self._build_initial_page()
+        self._build_file_selected_page()
+        self._build_processing_page()
+        self._build_completed_page()
+        self._build_error_page()
 
-        self.drop_area = DropArea()
-        self.drop_area.arquivos_soltos.connect(self._on_arquivos_soltos)
-        left_layout.addWidget(self.drop_area)
+        root.addWidget(content, 1)
 
-        controls_row = QHBoxLayout()
-        controls_row.setSpacing(16)
-
-        opt_card = CardWidget(title="Opções de Conversão")
-        opt_layout = QVBoxLayout()
-        opt_layout.setSpacing(8)
-
-        self.chk_md = QCheckBox("Markdown original")
-        self.chk_md.setChecked(True)
-        self.chk_anon = QCheckBox("Markdown anonimizado")
-        self.chk_anon.setChecked(True)
-        self.chk_yaml = QCheckBox("YAML")
-        self.chk_yaml.setChecked(True)
-
-        opt_layout.addWidget(self.chk_md)
-        opt_layout.addWidget(self.chk_anon)
-        opt_layout.addWidget(self.chk_yaml)
-        opt_card.layout.addLayout(opt_layout)
-        controls_row.addWidget(opt_card, 1)
-
-        folder_card = CardWidget(title="Pasta de Saída")
-        folder_layout = QVBoxLayout()
-        folder_layout.setSpacing(8)
-
-        self.lbl_saida = QLabel("Documentos/EraserID")
-        self.lbl_saida.setWordWrap(True)
-        self.lbl_saida.setStyleSheet(
-            f"color: {Colors.TextSecondary.name()}; border: none;"
-        )
-        folder_layout.addWidget(self.lbl_saida)
-
-        btn_saida = SecondaryButton("Alterar...", "folder")
-        btn_saida.setFixedWidth(120)
-        btn_saida.clicked.connect(self.alterar_pasta_saida)
-        folder_layout.addWidget(btn_saida, 0, Qt.AlignLeft)
-        folder_card.layout.addLayout(folder_layout)
-        controls_row.addWidget(folder_card, 1)
-
-        left_layout.addLayout(controls_row)
-
-        btns_layout = QHBoxLayout()
-        btns_layout.setSpacing(16)
-
-        btn_adicionar = PrimaryButton("Adicionar Arquivos", "document-open")
-        btn_adicionar.clicked.connect(self.selecionar_arquivo)
-        btns_layout.addWidget(btn_adicionar)
-
-        btn_pasta = PrimaryButton("Adicionar Pasta", "folder-open")
-        btn_pasta.clicked.connect(self.selecionar_pasta)
-        btns_layout.addWidget(btn_pasta)
-
-        left_layout.addLayout(btns_layout)
-
-        top_layout.addWidget(left, 3)
-
-        right = QWidget()
-        right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(MARGIN_L)
-
-        self.stats_widget = StatsWidget()
-        right_layout.addWidget(self.stats_widget)
-
-        right_layout.addStretch()
-        top_layout.addWidget(right, 1)
-
-        content_layout.addWidget(top_row, 1)
-
-        self.results_table = ResultsTableWidget()
-        self.results_table.setVisible(False)
-        content_layout.addWidget(self.results_table)
-
-        self.results_card = CardWidget(title="Ações")
-        self.results_card.setVisible(False)
-
-        res_btns = QHBoxLayout()
-        res_btns.setSpacing(12)
-
-        self.btn_copiar_md = PrimaryButton("Copiar Markdown", "edit-copy")
-        self.btn_copiar_md.clicked.connect(self.copiar_markdown)
-        self.btn_copiar_anon = PrimaryButton("Copiar Anonimizado", "edit-copy")
-        self.btn_copiar_anon.clicked.connect(self.copiar_anonimizado)
-        self.btn_abrir_pasta = SecondaryButton("Abrir Pasta", "folder-open")
-        self.btn_abrir_pasta.clicked.connect(self.abrir_resultados)
-
-        res_btns.addWidget(self.btn_copiar_md)
-        res_btns.addWidget(self.btn_copiar_anon)
-        res_btns.addWidget(self.btn_abrir_pasta)
-        self.results_card.layout.addLayout(res_btns)
-        content_layout.addWidget(self.results_card)
-
-        root_layout.addWidget(content, 1)
-
+    def _build_status_bar(self, root):
         self.status_bar = StatusBarWidget()
-        root_layout.addWidget(self.status_bar)
+        root.addWidget(self.status_bar)
 
-    def _restaurar_configuracoes(self):
-        md = self.settings.value("gerar_md", True, type=bool)
-        anon = self.settings.value("gerar_anon", True, type=bool)
-        yaml = self.settings.value("gerar_yaml", True, type=bool)
+    def _build_initial_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        self.chk_md.setChecked(md)
-        self.chk_anon.setChecked(anon)
-        self.chk_yaml.setChecked(yaml)
+        self._drop_area = DropArea()
+        layout.addWidget(self._drop_area)
 
-        self.chk_md.stateChanged.connect(self._salvar_configuracoes)
-        self.chk_anon.stateChanged.connect(self._salvar_configuracoes)
-        self.chk_yaml.stateChanged.connect(self._salvar_configuracoes)
+        opts = self._build_options()
+        layout.addWidget(opts)
 
-    def _salvar_configuracoes(self):
-        self.settings.setValue("gerar_md", self.chk_md.isChecked())
-        self.settings.setValue("gerar_anon", self.chk_anon.isChecked())
-        self.settings.setValue("gerar_yaml", self.chk_yaml.isChecked())
+        self._stack.addWidget(page)
 
-    def show_about(self):
-        AboutDialog(self).exec()
+    def _build_file_selected_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SPACING_XL)
 
-    def alterar_pasta_saida(self):
-        pasta = QFileDialog.getExistingDirectory(
-            self, "Selecionar pasta de saída", str(self.pasta_saida)
+        layout.addStretch()
+
+        self._file_preview = FilePreviewCard()
+        self._file_preview.on_change_output(self._change_output)
+        layout.addWidget(self._file_preview)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(SPACING_L)
+        btn_row.addStretch()
+
+        self._start_btn = PrimaryButton("Iniciar Processamento")
+        self._start_btn.setMinimumWidth(200)
+        btn_row.addWidget(self._start_btn)
+
+        self._cancel_select_btn = SecondaryButton("Cancelar")
+        btn_row.addWidget(self._cancel_select_btn)
+
+        layout.addLayout(btn_row)
+
+        layout.addStretch()
+
+        opts = self._build_options()
+        layout.addWidget(opts)
+
+        self._stack.addWidget(page)
+
+    def _build_processing_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        layout.addStretch()
+
+        self._processing_card = ProcessingCard()
+        layout.addWidget(self._processing_card)
+
+        layout.addSpacing(SPACING_XL)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self._cancel_btn = SecondaryButton("Cancelar")
+        btn_row.addWidget(self._cancel_btn)
+        btn_row.addStretch()
+        layout.addLayout(btn_row)
+
+        layout.addStretch()
+
+        self._stack.addWidget(page)
+
+    def _build_completed_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        layout.addStretch()
+
+        self._completion_card = CompletionCard()
+        layout.addWidget(self._completion_card)
+
+        layout.addSpacing(SPACING_XL)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(SPACING_L)
+        btn_row.addStretch()
+
+        self._open_md_btn = SecondaryButton("Abrir Markdown")
+        btn_row.addWidget(self._open_md_btn)
+
+        self._open_anon_btn = SecondaryButton("Abrir Anonimizado")
+        btn_row.addWidget(self._open_anon_btn)
+
+        self._open_folder_btn = PrimaryButton("Abrir Pasta")
+        btn_row.addWidget(self._open_folder_btn)
+
+        layout.addLayout(btn_row)
+
+        layout.addSpacing(SPACING_L)
+
+        retry_row = QHBoxLayout()
+        retry_row.addStretch()
+        self._new_doc_btn = SecondaryButton("Processar Outro Documento")
+        retry_row.addWidget(self._new_doc_btn)
+        retry_row.addStretch()
+        layout.addLayout(retry_row)
+
+        layout.addStretch()
+
+        self._stack.addWidget(page)
+
+    def _build_error_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        layout.addStretch()
+
+        self._error_card = ErrorCard()
+        layout.addWidget(self._error_card)
+
+        layout.addSpacing(SPACING_XL)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(SPACING_L)
+        btn_row.addStretch()
+
+        self._retry_btn = PrimaryButton("Tentar Novamente")
+        btn_row.addWidget(self._retry_btn)
+
+        self._back_btn = SecondaryButton("Voltar")
+        btn_row.addWidget(self._back_btn)
+
+        layout.addLayout(btn_row)
+
+        layout.addStretch()
+
+        self._stack.addWidget(page)
+
+    def _build_options(self):
+        card = CardWidget()
+        layout = card.card_layout
+
+        header_row = QHBoxLayout()
+        header_row.setSpacing(8)
+
+        toggle = QLabel("▸")
+        toggle.setFont(get_font(10))
+        toggle.setStyleSheet(f"color: {Colors.TextMuted.name()}; border: none;")
+        header_row.addWidget(toggle)
+
+        lbl = QLabel("Opções de exportação")
+        lbl.setFont(get_font(10, bold=True))
+        lbl.setStyleSheet(f"color: {Colors.TextSecondary.name()}; border: none;")
+        header_row.addWidget(lbl)
+        header_row.addStretch()
+
+        layout.addLayout(header_row)
+
+        self._options_body = QWidget()
+        body_layout = QVBoxLayout(self._options_body)
+        body_layout.setContentsMargins(20, 0, 0, 0)
+        body_layout.setSpacing(6)
+
+        self._chk_md = QCheckBox("Markdown original")
+        self._chk_md.setChecked(True)
+        self._chk_anon = QCheckBox("Markdown anonimizado")
+        self._chk_anon.setChecked(True)
+        self._chk_yaml = QCheckBox("YAML")
+        self._chk_yaml.setChecked(False)
+        self._chk_diag = QCheckBox("Diagnósticos")
+        self._chk_diag.setChecked(False)
+
+        for chk in [self._chk_md, self._chk_anon, self._chk_yaml, self._chk_diag]:
+            chk.setFont(get_font(10))
+            chk.setStyleSheet(f"color: {Colors.TextSecondary.name()};")
+            body_layout.addWidget(chk)
+
+        layout.addWidget(self._options_body)
+        self._options_body.setVisible(False)
+
+        self._toggle_options = toggle
+        self._options_visible = False
+        self._toggle_card = card
+        return card
+
+    def _toggle_options_panel(self):
+        self._options_visible = not self._options_visible
+        self._options_body.setVisible(self._options_visible)
+        self._toggle_options.setText("▾" if self._options_visible else "▸")
+
+    def _connect_signals(self):
+        self._toggle_card.mousePressEvent = lambda e: self._toggle_options_panel()
+
+        self._drop_area.arquivos_soltos.connect(self._on_files_dropped)
+        self._start_btn.clicked.connect(self._start_processing)
+        self._cancel_select_btn.clicked.connect(self._go_initial)
+        self._cancel_btn.clicked.connect(self._cancel_processing)
+        self._open_md_btn.clicked.connect(self._open_markdown)
+        self._open_anon_btn.clicked.connect(self._open_anonymized)
+        self._open_folder_btn.clicked.connect(self._open_output_folder)
+        self._new_doc_btn.clicked.connect(self._go_initial)
+        self._retry_btn.clicked.connect(self._retry_processing)
+        self._back_btn.clicked.connect(self._go_initial)
+
+        self._chk_md.stateChanged.connect(self._save_settings)
+        self._chk_anon.stateChanged.connect(self._save_settings)
+        self._chk_yaml.stateChanged.connect(self._save_settings)
+        self._chk_diag.stateChanged.connect(self._save_settings)
+
+        shortcut_open = QShortcut(QKeySequence.StandardKey.Open, self)
+        shortcut_open.activated.connect(self._select_file)
+
+    def _apply_state(self):
+        states = {
+            AppState.INITIAL: 0,
+            AppState.FILE_SELECTED: 1,
+            AppState.PROCESSING: 2,
+            AppState.COMPLETED: 3,
+            AppState.ERROR: 4,
+        }
+        self._stack.setCurrentIndex(states[self._state])
+
+        if self._state == AppState.INITIAL:
+            self.status_bar.set_status("Pronto")
+        elif self._state == AppState.FILE_SELECTED:
+            name = self._current_file.name if self._current_file else ""
+            self.status_bar.set_status(f"Arquivo: {name}")
+        elif self._state == AppState.PROCESSING:
+            pass
+        elif self._state == AppState.COMPLETED:
+            self.status_bar.set_status("✔ Processamento concluído")
+        elif self._state == AppState.ERROR:
+            self.status_bar.set_status("Erro durante processamento", True)
+
+    def _set_state(self, new_state):
+        self._state = new_state
+        self._apply_state()
+
+    def _on_files_dropped(self, paths):
+        if not paths:
+            return
+        if len(paths) == 1:
+            self._select_single_file(Path(paths[0]))
+        else:
+            self._select_single_file(Path(paths[0]))
+
+    def _select_file(self):
+        if self._state == AppState.PROCESSING:
+            return
+        files, _ = QFileDialog.getOpenFileNames(
+            self, "Selecionar documentos", "",
+            "Documentos (*.pdf *.docx *.odt *.txt *.html *.htm);;Todos (*)"
         )
-        if not pasta:
+        if files:
+            self._select_single_file(Path(files[0]))
+
+    def _select_single_file(self, path):
+        if not path.is_file():
             return
-        self.pasta_saida = Path(pasta)
-        self.settings.setValue("pasta_saida", str(self.pasta_saida))
-        self.lbl_saida.setText("/".join(self.pasta_saida.parts[-2:]))
+        self._current_file = path
+        self._output_dir = None
 
-    def abrir_resultados(self):
-        caminho = str(self.pasta_saida)
-        if sys.platform == "win32":
-            os.startfile(caminho)
-        elif sys.platform == "darwin":
-            subprocess.Popen(["open", caminho])
-        else:
-            subprocess.Popen(["xdg-open", caminho])
+        size_kb = path.stat().st_size / 1024
+        size_str = f"{size_kb:.0f} KB" if size_kb < 1024 else f"{size_kb/1024:.1f} MB"
 
-    def selecionar_pasta(self):
-        pasta = QFileDialog.getExistingDirectory(self, "Selecionar pasta")
-        if pasta:
-            self._iniciar_worker_pasta(pasta)
+        pages_str = None
+        if path.suffix.lower() == ".pdf":
+            try:
+                import subprocess
+                info = subprocess.run(
+                    ["pdfinfo", str(path)],
+                    capture_output=True, text=True, timeout=5, check=False
+                )
+                for line in info.stdout.splitlines():
+                    if line.startswith("Pages:"):
+                        pages_str = f"{line.partition(':')[2].strip()} páginas"
+                        break
+            except Exception:
+                pass
 
-    def selecionar_arquivo(self):
-        arquivos, _ = QFileDialog.getOpenFileNames(self, "Selecionar documentos")
-        if not arquivos:
+        output = self._get_output_dir()
+        self._file_preview.set_file(path.name, size_str, pages_str)
+        self._file_preview.set_output(str(output))
+
+        self._set_state(AppState.FILE_SELECTED)
+
+    def _get_output_dir(self):
+        if self._output_dir:
+            return self._output_dir
+        saved = self._settings.value("pasta_saida", "")
+        explicit = self._settings.value("pasta_saida_explicita", False, type=bool)
+        if explicit and saved:
+            return Path(saved)
+        return self._current_file.parent if self._current_file else Path.home()
+
+    def _change_output(self):
+        current = str(self._get_output_dir())
+        folder = QFileDialog.getExistingDirectory(self, "Selecionar pasta de saída", current)
+        if folder:
+            self._output_dir = Path(folder)
+            self._settings.setValue("pasta_saida", folder)
+            self._settings.setValue("pasta_saida_explicita", True)
+            self._file_preview.set_output(folder)
+
+    def _start_processing(self):
+        if not self._current_file:
             return
-        if len(arquivos) == 1:
-            self._iniciar_worker_arquivo(arquivos[0])
-        else:
-            self._iniciar_worker_lote(arquivos)
 
-    def _preparar_processamento(self, nomes):
-        self.status_bar.set_status("⏳ Convertendo...", False)
-        self.status_bar.set_progress(0, False)
-        self._ocultar_botoes_resultado()
-        self._stats = {}
-        self._inicio_tempo = time.time()
-        self.stats_widget.limpar()
-        self.results_table.limpar()
+        if not self._current_file.is_file():
+            self._error_card.set_message("Arquivo não encontrado.")
+            self._set_state(AppState.ERROR)
+            self.status_bar.set_status("✗ Arquivo não encontrado", True)
+            return
 
-    def _iniciar_worker_arquivo(self, arquivo):
+        self._chunk_current = 0
+        self._chunk_total = 0
+        self._set_state(AppState.PROCESSING)
+        self._processing_card.reset()
+        self._processing_card.set_file(self._current_file.name)
+        self._processing_card.set_stage("Convertendo...")
+
+        self._start_time = time.time()
+
+        config = {
+            "workflow": "conversion",
+            "conversion_engine": "mineru",
+            "exports": {
+                "markdown": self._chk_md.isChecked(),
+                "anonymized": self._chk_anon.isChecked(),
+                "yaml": self._chk_yaml.isChecked(),
+            },
+            "diagnostics": self._chk_diag.isChecked(),
+            "output_path": self._get_output_dir(),
+        }
+
         from ui.workers import WorkerArquivo
-
-        self._preparar_processamento([Path(arquivo).name])
-        config = {
-            "workflow": "conversion",
-            "exports": {
-                "markdown": self.chk_md.isChecked(),
-                "anonymized": self.chk_anon.isChecked(),
-                "yaml": self.chk_yaml.isChecked(),
-            },
-            "output_path": self.pasta_saida,
-        }
-        self.worker = WorkerArquivo(
-            self._processing_service,
-            arquivo,
-            config,
+        self._worker = WorkerArquivo(
+            self._service, str(self._current_file), config
         )
-        self.worker.resultado.connect(self._on_resultado_arquivo)
-        self.worker.erro.connect(self._on_erro)
-        self.worker.finished.connect(self._on_finalizado)
-        self.worker.start()
+        self._worker.resultado.connect(self._on_result)
+        self._worker.progresso.connect(self._on_progress)
+        self._worker.erro.connect(self._on_error)
+        self._worker.finished.connect(self._on_finished)
+        self._worker.start()
 
-    def _iniciar_worker_pasta(self, pasta):
-        from ui.workers import WorkerPasta
-
-        self.status_bar.set_status("⏳ Escaneando pasta...", False)
-        extensoes = {".pdf", ".docx", ".odt", ".txt", ".html", ".htm"}
-        p = Path(pasta)
-        nomes = sorted(
-            f.name
-            for f in p.rglob("*")
-            if f.is_file() and f.suffix.lower() in extensoes
-        )
-        if not nomes:
-            self.status_bar.set_status("Nenhum documento encontrado.", True)
+    def _cleanup_worker(self):
+        if self._worker is None:
             return
+        if self._worker.isRunning():
+            self._worker.quit()
+            self._worker.wait(3000)
+        try:
+            self._worker.resultado.disconnect()
+            self._worker.progresso.disconnect()
+            self._worker.erro.disconnect()
+            self._worker.finished.disconnect()
+        except (RuntimeError, TypeError):
+            pass
+        self._worker = None
 
-        self._preparar_processamento(nomes)
-        config = {
-            "workflow": "conversion",
-            "exports": {
-                "markdown": self.chk_md.isChecked(),
-                "anonymized": self.chk_anon.isChecked(),
-                "yaml": self.chk_yaml.isChecked(),
-            },
-            "output_path": self.pasta_saida,
+    def _cancel_processing(self):
+        self._cleanup_worker()
+        self._go_initial()
+
+    def _retry_processing(self):
+        if self._current_file:
+            self._cleanup_worker()
+            self._start_processing()
+
+    def _go_initial(self):
+        self._current_file = None
+        self._result = None
+        self._output_dir = None
+        self._set_state(AppState.INITIAL)
+
+    def _on_progress(self, stage, data):
+        elapsed = time.time() - self._start_time
+        self._processing_card.set_time(elapsed)
+
+        stage_map = {
+            "converting": "Convertendo com MinerU...",
+            "uploading": "Enviando documento...",
+            "processing": "Processando páginas...",
+            "downloading": "Baixando resultado...",
+            "normalization": "Normalizando...",
+            "anonymization": "Anonimizando...",
+            "validation": "Validando...",
         }
-        self.worker = WorkerPasta(
-            self._processing_service,
-            pasta,
-            config,
-        )
-        self.worker.progresso.connect(self._on_progresso)
-        self.worker.resultado.connect(self._on_resultado_lote)
-        self.worker.erro.connect(self._on_erro)
-        self.worker.finished.connect(self._on_finalizado)
-        self.worker.start()
 
-    def _iniciar_worker_lote(self, arquivos):
-        from ui.workers import WorkerLote
-
-        self._preparar_processamento([Path(a).name for a in arquivos])
-        config = {
-            "workflow": "conversion",
-            "exports": {
-                "markdown": self.chk_md.isChecked(),
-                "anonymized": self.chk_anon.isChecked(),
-                "yaml": self.chk_yaml.isChecked(),
-            },
-            "output_path": self.pasta_saida,
-        }
-        self.worker = WorkerLote(
-            self._processing_service,
-            arquivos,
-            config,
-        )
-        self.worker.progresso.connect(self._on_progresso)
-        self.worker.resultado.connect(self._on_resultado_lote)
-        self.worker.erro.connect(self._on_erro)
-        self.worker.finished.connect(self._on_finalizado)
-        self.worker.start()
-
-    def _on_progresso(self, atual, total, nome):
-        self.status_bar.set_status(f"Arquivo {atual} de {total}: {nome}", False)
-        progress = int((atual / total) * 100)
-        self.status_bar.set_progress(progress, True)
-
-        elapsed = time.time() - self._inicio_tempo
-        self.stats_widget.atualizar(processados=atual - 1, tempo=elapsed)
-
-    def _on_resultado_arquivo(self, resultado):
-        self._ultimo_resultado = resultado
-        elapsed = time.time() - self._inicio_tempo
-
-        md = 1 if "markdown" in resultado else 0
-        anon = 1 if "anon" in resultado else 0
-        yaml = 1 if "yaml" in resultado else 0
-
-        nome = (
-            Path(self._ultimo_resultado.get("markdown", "")).stem
-            if self._ultimo_resultado.get("markdown")
-            else "documento"
-        )
-        tempo_str = (
-            f"{elapsed:.1f}s"
-            if elapsed < 60
-            else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
-        )
-
-        observacoes = []
-        if md:
-            observacoes.append("Markdown")
-        if anon:
-            observacoes.append("Anonimizado")
-        if yaml:
-            observacoes.append("YAML")
-
-        self.results_table.adicionar_resultado(
-            nome,
-            "✔ Concluído",
-            tempo_str,
-            ", ".join(observacoes) if observacoes else "Nenhum arquivo gerado",
-        )
-
-        self.stats_widget.atualizar(
-            processados=1,
-            markdowns=md,
-            anonimizados=anon,
-            yaml=yaml,
-            tempo=elapsed,
-        )
-
-        stats = resultado.get("anonymization_stats", {})
-        if stats:
-            self._exibir_stats_anonimizacao(stats)
-
-        self.status_bar.set_status("✔ Processamento concluído", False)
-        self.status_bar.set_progress(100, True)
-        self._mostrar_botoes_resultado()
-        fade_in(self.results_card)
-
-    def _on_resultado_lote(self, resultado):
-        elapsed = time.time() - self._inicio_tempo
-
-        processados = resultado.get("processados", 0)
-        erros = resultado.get("erros", 0)
-
-        tempo_str = (
-            f"{elapsed:.1f}s"
-            if elapsed < 60
-            else f"{int(elapsed // 60)}m {int(elapsed % 60)}s"
-        )
-
-        if erros > 0:
-            self.results_table.adicionar_resultado(
-                "Lote", f"✔ {processados} OK, ✖ {erros} erros", tempo_str, ""
+        if stage == "chunk":
+            self._chunk_current = data.get("current", 0)
+            self._chunk_total = data.get("total", 0)
+            self._processing_card.set_chunk(
+                self._chunk_current,
+                self._chunk_total,
+                data.get("page_range", ""),
             )
+            self._processing_card.set_stage(
+                f"Faixa {self._chunk_current}/{self._chunk_total}"
+            )
+            if self._chunk_total > 0:
+                pct = int((self._chunk_current / self._chunk_total) * 100)
+                self._processing_card.set_overall_pct(pct)
+        elif stage in ("normalization", "anonymization", "validation"):
+            self._processing_card.set_stage(stage_map.get(stage, "Processando..."))
+            self._processing_card.set_overall_pct(100)
         else:
-            self.results_table.adicionar_resultado(
-                "Lote", "✔ Concluído", tempo_str, f"{processados} arquivos processados"
-            )
+            self._processing_card.set_stage(stage_map.get(stage, "Processando..."))
 
-        self.stats_widget.atualizar(processados=processados, tempo=elapsed)
+    def _on_result(self, result):
+        self._result = result
+        self._set_state(AppState.COMPLETED)
 
-        if erros > 0:
-            self.status_bar.set_status(
-                f"✔ Concluído: {processados} arquivos, {erros} erros", False
-            )
+        elapsed = time.time() - self._start_time
+        pages = result.get("anonymization_stats", {}).get("total_replacements", 0)
+
+        md_path = result.get("markdown")
+        anon_path = result.get("anon")
+        validation_path = result.get("validation")
+
+        stats = result.get("anonymization_stats", {})
+        total_replacements = stats.get("total_replacements", 0)
+        if total_replacements == 0:
+            total_replacements = stats.get("total", 0)
+
+        if elapsed < 60:
+            time_str = f"{elapsed:.0f}s"
         else:
-            self.status_bar.set_status(f"✔ Concluído: {processados} arquivos", False)
-        self.status_bar.set_progress(100, True)
-        self._mostrar_botoes_resultado()
-        fade_in(self.results_card)
+            m, s = divmod(int(elapsed), 60)
+            time_str = f"{m}m {s}s"
 
-    def _on_erro(self, mensagem):
-        mensagem_amigavel = self._traduzir_erro(mensagem)
-        self.status_bar.set_status(f"✗ {mensagem_amigavel}", True)
-        self.status_bar.set_progress(0, False)
+        md_pages = 0
+        if md_path and Path(md_path).exists():
+            content = Path(md_path).read_text(encoding="utf-8")
+            md_pages = content.count("<!-- PAGE:")
 
-    def _traduzir_erro(self, mensagem):
-        mapa_erros = {
+        if md_pages > 0:
+            self._completion_card.set_summary(time_str, md_pages, total_replacements)
+        else:
+            self._completion_card.set_summary(time_str, None, total_replacements)
+        self._completion_card.clear_files()
+
+        if md_path and Path(md_path).exists():
+            size = Path(md_path).stat().st_size
+            size_str = f"{size/1024:.0f} KB" if size > 1024 else f"{size} B"
+            self._completion_card.add_file(
+                Path(md_path).name, size_str, "📝"
+            )
+
+        if anon_path and Path(anon_path).exists():
+            size = Path(anon_path).stat().st_size
+            size_str = f"{size/1024:.0f} KB" if size > 1024 else f"{size} B"
+            self._completion_card.add_file(
+                Path(anon_path).name, size_str, "🔒"
+            )
+
+        if validation_path and Path(validation_path).exists():
+            size = Path(validation_path).stat().st_size
+            size_str = f"{size} B"
+            self._completion_card.add_file(
+                Path(validation_path).name, size_str, "✓"
+            )
+
+        self.status_bar.set_status("✔ Processamento concluído")
+        fade_in(self._completion_card)
+
+    def _on_error(self, message):
+        friendly = self._translate_error(message)
+        self._error_card.set_message(friendly)
+        self._set_state(AppState.ERROR)
+        self.status_bar.set_status(f"✗ {friendly}", True)
+
+    def _on_finished(self):
+        QTimer.singleShot(100, self._deferred_cleanup)
+
+    def _deferred_cleanup(self):
+        if self._worker:
+            if self._worker.isRunning():
+                self._worker.wait(3000)
+            self._worker = None
+
+    def _translate_error(self, msg):
+        mappings = {
             "Documento vazio ou sem conteúdo extraído": "Documento sem texto detectável",
             "Documento com pouco texto extraído": "Documento com pouco texto extraído",
             "Documento parece conter apenas imagens": "PDF composto apenas por imagens",
             "FileNotFoundError": "Arquivo não encontrado",
             "PermissionError": "Sem permissão para acessar o arquivo",
-            "IsADirectoryError": "O caminho indicado é uma pasta, não um arquivo",
+            "MinerU não conseguiu processar": "A API MinerU não conseguiu processar o documento",
+            "Chave de API inválida": "Chave de API MinerU inválida ou expirada",
+            "Limite de requisições": "Limite de requisições da API MinerU excedido",
+            "Tempo máximo de espera": "A API MinerU demorou demais para responder",
+            "Falha ao enviar": "Falha ao enviar documento ao MinerU",
+            "Falha ao baixar": "Falha ao baixar resultado do MinerU",
         }
-        for chave, valor in mapa_erros.items():
-            if chave in mensagem:
-                return valor
-        return "Erro durante processamento"
+        for key, value in mappings.items():
+            if key in msg:
+                return value
+        return "Erro durante o processamento"
 
-    def _on_finalizado(self):
-        self.worker = None
+    def _open_markdown(self):
+        if self._result and self._result.get("markdown"):
+            self._open_file(self._result["markdown"])
 
-    def _exibir_stats_anonimizacao(self, stats: dict):
-        categories = stats.get("categories_found", {})
-        if not categories:
+    def _open_anonymized(self):
+        if self._result and self._result.get("anon"):
+            self._open_file(self._result["anon"])
+
+    def _open_output_folder(self):
+        path = None
+        if self._result:
+            path = self._result.get("output_dir")
+        if not path:
+            path = str(self._get_output_dir())
+        self._open_path(path)
+
+    def _open_file(self, filepath):
+        if not filepath or not Path(filepath).exists():
             return
+        self._open_path(filepath)
 
-        partes = []
-        regex_map = {
-            "CPF": "CPF",
-            "CNPJ": "CNPJ",
-            "PROCESSO": "Processo",
-            "OAB": "OAB",
-            "TELEFONE": "Telefone",
-            "EMAIL": "Email",
-            "RG": "RG",
-            "PLACA": "Placa",
-            "NIT": "NIT",
-            "PIS": "PIS",
-            "CNH": "CNH",
-            "IP": "IP",
-        }
-        spacy_map = {
-            "PESSOA": "Pessoas",
-            "EMPRESA": "Empresas",
-            "LOCAL": "Locais",
-        }
-
-        regex_parts = []
-        for key, label in regex_map.items():
-            if key in categories:
-                regex_parts.append(f"{label}: {categories[key]}")
-
-        spacy_parts = []
-        for key, label in spacy_map.items():
-            if key in categories:
-                spacy_parts.append(f"{label}: {categories[key]}")
-
-        if regex_parts:
-            partes.append("Regex: " + ", ".join(regex_parts))
-        if spacy_parts:
-            partes.append("spaCy: " + ", ".join(spacy_parts))
-
-        if partes:
-            total = stats.get("total_replacements", 0)
-            msg = f"Anonimizados: {total} entidades | " + " | ".join(partes)
-            self.status_bar.set_status(msg, False)
-
-    def _mostrar_botoes_resultado(self):
-        self.results_table.setVisible(True)
-        self.results_card.setVisible(True)
-        self.btn_copiar_anon.setVisible(self.chk_anon.isChecked())
-
-    def _ocultar_botoes_resultado(self):
-        self.results_table.setVisible(False)
-        self.results_card.setVisible(False)
-
-    def copiar_markdown(self):
-        if not self._ultimo_resultado:
-            self.status_bar.set_status("Nenhum resultado disponível para copiar", True)
-            return
-        caminho = self._ultimo_resultado.get("markdown")
-        if caminho and Path(caminho).exists():
-            QGuiApplication.clipboard().setText(
-                Path(caminho).read_text(encoding="utf-8")
-            )
-            self.status_bar.set_status(
-                "✔ Markdown copiado para a área de transferência", False
-            )
+    def _open_path(self, path):
+        if sys.platform == "win32":
+            os.startfile(path)
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
         else:
-            self.status_bar.set_status("Arquivo Markdown não disponível", True)
+            subprocess.Popen(["xdg-open", path])
 
-    def copiar_anonimizado(self):
-        if not self._ultimo_resultado:
-            self.status_bar.set_status("Nenhum resultado disponível para copiar", True)
-            return
-        caminho = self._ultimo_resultado.get("anon")
-        if caminho and Path(caminho).exists():
-            QGuiApplication.clipboard().setText(
-                Path(caminho).read_text(encoding="utf-8")
-            )
-            self.status_bar.set_status(
-                "✔ Anonimizado copiado para a área de transferência", False
-            )
-        else:
-            self.status_bar.set_status(
-                "Arquivo anonimizado não disponível. Verifique se a opção está habilitada.",
-                True,
-            )
+    def _show_about(self):
+        AboutDialog(self).exec()
 
-    def _on_arquivos_soltos(self, arquivos):
-        if not arquivos:
-            return
-        eh_pasta = any(Path(a).is_dir() for a in arquivos)
-        if eh_pasta:
-            self._iniciar_worker_pasta(
-                str(next(Path(a) for a in arquivos if Path(a).is_dir()))
-            )
-        elif len(arquivos) == 1:
-            self._iniciar_worker_arquivo(arquivos[0])
-        else:
-            self._iniciar_worker_lote(arquivos)
+    def _restore_settings(self):
+        self._chk_md.setChecked(self._settings.value("gerar_md", True, type=bool))
+        self._chk_anon.setChecked(self._settings.value("gerar_anon", True, type=bool))
+        self._chk_yaml.setChecked(self._settings.value("gerar_yaml", False, type=bool))
+        self._chk_diag.setChecked(self._settings.value("gerar_diagnostics", False, type=bool))
+
+    def _save_settings(self):
+        self._settings.setValue("gerar_md", self._chk_md.isChecked())
+        self._settings.setValue("gerar_anon", self._chk_anon.isChecked())
+        self._settings.setValue("gerar_yaml", self._chk_yaml.isChecked())
+        self._settings.setValue("gerar_diagnostics", self._chk_diag.isChecked())
 
     def closeEvent(self, event):
-        if self.worker and self.worker.isRunning():
-            self.worker.quit()
-            self.worker.wait()
+        if self._worker and self._worker.isRunning():
+            self._worker.quit()
+            self._worker.wait(3000)
         event.accept()

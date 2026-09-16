@@ -1,124 +1,133 @@
-from pathlib import Path
-
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (
-    QFrame, QVBoxLayout, QLabel, QSizePolicy,
-)
+from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDropEvent, QPixmap
+from PySide6.QtWidgets import QFrame, QVBoxLayout, QLabel, QPushButton, QSizePolicy
 
-from resources import resource_path
-from ui.design_system.typography import get_font
-from ui.design_system.spacing import CARD_RADIUS, SPACING_XL
 from ui.design_system.colors import Colors
+from ui.design_system.spacing import (
+    CARD_RADIUS, CARD_PADDING, DROP_AREA_MIN_HEIGHT,
+    SPACING_M, SPACING_L, SPACING_XL,
+)
+from ui.design_system.typography import get_font
+from resources import resource_path
 
 
 class DropArea(QFrame):
     arquivos_soltos = Signal(list)
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, parent=None):
+        super().__init__(parent)
         self.setAcceptDrops(True)
-        self.setMinimumHeight(400)
+        self.setMinimumHeight(DROP_AREA_MIN_HEIGHT)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self._drag_hover = False
 
         self.setStyleSheet(f"""
             QFrame#DropArea {{
                 background-color: {Colors.Surface.name()};
-                border: 1px solid {Colors.SurfaceBorder.name()};
+                border: 2px dashed {Colors.SurfaceBorder.name()};
                 border-radius: {CARD_RADIUS}px;
             }}
-            QFrame#DropArea:hover {{
-                border-color: {Colors.PrimaryBorder.name()};
-            }}
         """)
-        self.setObjectName("DropArea")
 
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignCenter)
-        layout.setSpacing(SPACING_XL)
+        layout.setSpacing(SPACING_M)
 
-        layout.addStretch(1)
+        layout.addStretch()
 
         icon_label = QLabel()
-        icon_path = resource_path("icon256.png")
-        pixmap = QPixmap(icon_path)
-        if not pixmap.isNull():
-            scaled = pixmap.scaled(
-                112, 112, Qt.KeepAspectRatio, Qt.SmoothTransformation
+        icon_pixmap = QPixmap(resource_path("icon256.png"))
+        if not icon_pixmap.isNull():
+            icon_label.setPixmap(
+                icon_pixmap.scaled(72, 72, Qt.KeepAspectRatio, Qt.SmoothTransformation)
             )
-            icon_label.setPixmap(scaled)
         icon_label.setAlignment(Qt.AlignCenter)
+        icon_label.setStyleSheet("border: none;")
         layout.addWidget(icon_label)
 
-        title = QLabel("EraserID")
+        title = QLabel("Arraste um documento aqui")
+        title.setFont(get_font(16, bold=True))
         title.setAlignment(Qt.AlignCenter)
-        title.setFont(get_font(20, bold=True))
-        title.setStyleSheet(f"color: {Colors.TextPrimary.name()};")
+        title.setStyleSheet(f"color: {Colors.TextPrimary.name()}; border: none;")
         layout.addWidget(title)
 
-        subtitle = QLabel("Anonimização documental para IA e RAG")
+        subtitle = QLabel("ou")
+        subtitle.setFont(get_font(11))
         subtitle.setAlignment(Qt.AlignCenter)
-        subtitle.setFont(get_font(12))
-        subtitle.setStyleSheet(f"color: {Colors.TextSecondary.name()};")
+        subtitle.setStyleSheet(f"color: {Colors.TextMuted.name()}; border: none;")
         layout.addWidget(subtitle)
 
-        layout.addSpacing(32)
+        self._select_btn = QPushButton("Selecionar Arquivo")
+        self._select_btn.setMinimumHeight(BUTTON_HEIGHT := 40)
+        self._select_btn.setCursor(Qt.PointingHandCursor)
+        self._select_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {Colors.Primary.name()};
+                color: white;
+                border: none;
+                border-radius: {8}px;
+                padding: 0 {20}px;
+                font-weight: bold;
+                font-size: 11px;
+            }}
+            QPushButton:hover {{
+                background-color: {Colors.PrimaryHover.name()};
+            }}
+        """)
+        self._select_btn.clicked.connect(self._open_file_dialog)
+        layout.addWidget(self._select_btn, 0, Qt.AlignCenter)
 
-        instr_label = QLabel("Selecione arquivos ou pasta")
-        instr_label.setAlignment(Qt.AlignCenter)
-        instr_label.setFont(get_font(13, bold=True))
-        layout.addWidget(instr_label)
+        formats = QLabel("PDF, DOCX, ODT, TXT, HTML")
+        formats.setFont(get_font(9))
+        formats.setAlignment(Qt.AlignCenter)
+        formats.setStyleSheet(f"color: {Colors.TextMuted.name()}; border: none; padding-top: 8px;")
+        layout.addWidget(formats)
 
-        instr_sub = QLabel(
-            "Arraste e solte arquivos aqui\nou utilize os botões abaixo."
+        layout.addStretch()
+
+    def _open_file_dialog(self):
+        from PySide6.QtWidgets import QFileDialog
+        files, _ = QFileDialog.getOpenFileNames(
+            self, "Selecionar documentos", "",
+            "Documentos (*.pdf *.docx *.odt *.txt *.html *.htm);;Todos os arquivos (*)"
         )
-        instr_sub.setAlignment(Qt.AlignCenter)
-        instr_sub.setWordWrap(True)
-        instr_sub.setStyleSheet(f"color: {Colors.TextSecondary.name()};")
-        layout.addWidget(instr_sub)
+        if files:
+            self.arquivos_soltos.emit(files)
 
-        layout.addStretch(1)
-
-        self.status_label = instr_sub
-
-    def paintEvent(self, event):
-        pass
-
-    def dragEnterEvent(self, event):
+    def dragEnterEvent(self, event: QDragEnterEvent):
         if event.mimeData().hasUrls():
-            event.acceptProposedAction()
             self._drag_hover = True
             self.setStyleSheet(f"""
                 QFrame#DropArea {{
-                    background-color: {Colors.SurfaceHover.name()};
-                    border: 2px solid {Colors.Primary.name()};
+                    background-color: {Colors.PrimaryLight.name()};
+                    border: 2px dashed {Colors.Primary.name()};
                     border-radius: {CARD_RADIUS}px;
                 }}
             """)
+            event.acceptProposedAction()
 
-    def dragLeaveEvent(self, event):
+    def dragLeaveEvent(self, event: QDragLeaveEvent):
         self._drag_hover = False
         self.setStyleSheet(f"""
             QFrame#DropArea {{
                 background-color: {Colors.Surface.name()};
-                border: 1px solid {Colors.SurfaceBorder.name()};
+                border: 2px dashed {Colors.SurfaceBorder.name()};
                 border-radius: {CARD_RADIUS}px;
-            }}
-            QFrame#DropArea:hover {{
-                border-color: {Colors.PrimaryBorder.name()};
             }}
         """)
 
-    def dropEvent(self, event):
+    def dropEvent(self, event: QDropEvent):
         self._drag_hover = False
-        self.dragLeaveEvent(event)
-
-        arquivos = [url.toLocalFile() for url in event.mimeData().urls()]
-        nomes = [Path(a).name for a in arquivos[:5]]
-        texto = "Selecionado:\n" + "\n".join(nomes)
-        if len(arquivos) > 5:
-            texto += f"\n... e mais {len(arquivos) - 5}"
-
-        self.status_label.setText(texto)
-        self.arquivos_soltos.emit(arquivos)
+        self.setStyleSheet(f"""
+            QFrame#DropArea {{
+                background-color: {Colors.Surface.name()};
+                border: 2px dashed {Colors.SurfaceBorder.name()};
+                border-radius: {CARD_RADIUS}px;
+            }}
+        """)
+        paths = []
+        for url in event.mimeData().urls():
+            if url.isLocalFile():
+                paths.append(url.toLocalFile())
+        if paths:
+            self.arquivos_soltos.emit(paths)

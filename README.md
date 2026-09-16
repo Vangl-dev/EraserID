@@ -4,6 +4,12 @@
 
 Ferramenta desktop para conversão e anonimização documental voltada à preparação de arquivos para IA, RAG e compartilhamento seguro.
 
+## Conversão MinerU
+
+A interface usa a pipeline oficial `MinerU → normalização → anonimização → validação → exportação`. Configure a API criando `.env` a partir de `.env.example`; nunca inclua a chave no código ou no Git. Sem `MINERU_API_KEY`, o aplicativo utiliza a Agent API, sujeita a limites por IP.
+
+Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são agrupados em faixas de progresso, mas preservam um marcador `<!-- PAGE:N -->` por página. Por padrão, os arquivos `documento.md`, `documento_anon.md` e `documento_validation.json` são salvos ao lado do documento de origem; a pasta de saída pode ser escolhida na interface.
+
 ## Funcionalidades
 
 - Conversão automática para Markdown
@@ -17,17 +23,13 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 - Cópia direta para área de transferência
 - Interface desktop com tema nativo Qt/KDE
 - Persistência de configurações
-- Funciona 100% offline
+- Conversão MinerU com OCR em português e processamento assíncrono
 
 ## Formatos suportados
 
 | Formato | Entrada |
 |---------|---------|
-| PDF     | Sim     |
-| DOCX    | Sim     |
-| ODT     | Sim     |
-| TXT     | Sim     |
-| HTML    | Sim     |
+| PDF, DOCX e imagem suportada pelo MinerU | Sim |
 
 ## Saídas geradas
 
@@ -109,11 +111,86 @@ Ou baixe o artefato mais recente na aba [Actions](https://github.com/Vangl-dev/E
 
 Em preparação.
 
+## Uso pela CLI
+
+O EraserID fornece uma interface de linha de comando para processamento direto.
+
+```bash
+# Ativar o ambiente virtual
+source .venv/bin/activate
+
+# Converter um ou mais arquivos para Markdown (padrão: anonimiza)
+python cli.py documento.pdf
+
+# Converter apenas para Markdown (sem anonimização)
+python cli.py --markdown documento.pdf
+
+# Anonimizar explicitamente
+python cli.py --anonymize documento.pdf
+
+# Escolher diretório de saída
+python cli.py --output ./saida documento.pdf
+
+# Processar múltiplos arquivos
+python cli.py *.pdf
+
+# Saída detalhada
+python cli.py --verbose documento.pdf
+```
+
+### Saídas geradas
+
+| Modo | Arquivos |
+|------|----------|
+| `--markdown` | `documento.md` |
+| `--anonymize` (padrão) | `documento.md`, `documento_anon.md`, `documento_validation.json` |
+
+## Integração com Dolphin (KDE)
+
+O EraserID pode ser integrado ao gerenciador de arquivos Dolphin como menu de contexto.
+
+### Instalação do Service Menu
+
+```bash
+cd packaging/linux
+./install-servicemenu.sh
+```
+
+O script instala o menu de contexto em `~/.local/share/kio/servicemenus/` e reconstrói o cache do KDE.
+
+### Como usar
+
+1. No Dolphin, navegue até o arquivo PDF (ou outro formato suportado)
+2. Clique com o botão direito
+3. Selecione **EraserID**
+4. Escolha:
+   - **Converter para Markdown** — converte o documento para Markdown
+   - **Converter e anonimizar** — converte, normaliza, anonimiza e valida
+
+### Janela de progresso
+
+Quando acionado pelo Dolphin, o EraserID abre uma janela de progresso independente que:
+
+- Aparece imediatamente ao clicar no menu
+- Mostra o nome do arquivo sendo processado
+- Exibe as etapas de processamento (conversão, normalização, anonimização, validação)
+- Mantém barra de progresso indeterminada durante o processamento
+- Informa sucesso com caminho dos arquivos gerados, ou erro com mensagem descritiva
+- Fecha automaticamente após 4 segundos em caso de sucesso
+
+### Desinstalar o Service Menu
+
+```bash
+rm ~/.local/share/kio/servicemenus/EraserID.desktop
+kbuildsycoca6
+```
+
 ## Estrutura do projeto
 
 ```
 EraserID/
-├── main.py                     # Ponto de entrada
+├── main.py                     # Ponto de entrada (GUI)
+├── cli.py                      # Ponto de entrada (CLI)
 ├── app_info.py                 # Metadados e versão
 ├── run.sh                      # Script de execução
 ├── run-dev.sh                  # Script de dev (distrobox)
@@ -129,8 +206,12 @@ EraserID/
 │   │   ├── pymupdf_engine.py   # Motor PDF
 │   │   ├── markitdown_engine.py # Motor DOCX/ODT/TXT/HTML
 │   │   ├── docling_engine.py   # Motor avançado (experimental)
-│   │   ├── mineru_engine.py    # Placeholder
+│   │   ├── mineru_engine.py    # Motor MinerU (oficial)
 │   │   └── ocr_engine.py       # Placeholder
+│   ├── document_pipeline/      # Pipeline oficial
+│   │   ├── normalize.py        # Normalização de Markdown
+│   │   ├── anonymize.py        # Anonimização de dados sensíveis
+│   │   └── validate.py         # Validação pós-anonimização
 │   ├── connectors/             # Conexões com fontes de processamento
 │   │   ├── local/              # PyMuPDF, MarkItDown, Regex, spaCy
 │   │   └── remote/             # Futuro
@@ -146,22 +227,23 @@ EraserID/
 ├── ui/                         # Interface gráfica (MVVM)
 │   ├── app.py                  # Bootstrap
 │   ├── main_window.py          # Router entre views
+│   ├── progress_window.py      # Janela de progresso (Dolphin)
 │   ├── views/                  # Telas
 │   ├── viewmodels/             # Estado + lógica de apresentação
 │   ├── widgets/                # Componentes atômicos
-│   ├── design_system/          # Tokens visuais
-│   └── resources/              # Assets
+│   └── design_system/          # Tokens visuais
 ├── tests/                      # Testes
-│   ├── unit/                   # 154 testes unitários
-│   ├── integration/            # 8 testes de integração
-│   └── fixtures/               # Dados de teste (PDFs jurídicos)
+│   ├── unit/                   # Testes unitários
+│   ├── integration/            # Testes de integração
+│   └── fixtures/               # Dados de teste
 ├── docs/                       # Documentação
 ├── scripts/                    # Scripts utilitários
+│   ├── eraserid-launcher.sh    # Launcher para Dolphin Service Menu
 │   ├── run_benchmark.py        # Executa benchmark
 │   └── generate_pdfs.py        # Gera PDFs de teste
 ├── packaging/                  # Empacotamento
 │   ├── windows/                # PyInstaller
-│   ├── linux/                  # Atalho e instalação
+│   ├── linux/                  # Atalho, instalação e Service Menu
 │   └── flatpak/                # Flatpak
 ├── experiments/                # Provas de conceito
 └── resources/                  # Ícones e assets

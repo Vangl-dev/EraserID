@@ -1,5 +1,8 @@
 .venv/
 .venv_backup/
+.env
+.env.*
+!.env.example
 __pycache__/
 *.pyc
 output/

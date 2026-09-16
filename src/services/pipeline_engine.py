@@ -53,7 +53,16 @@ class PipelineEngine:
         start_time = time.time()
 
         try:
-            result = self._run_conversion(file_path)
+            if config.get("conversion_engine") == "mineru":
+                result = self._run_official_pipeline(file_path, config)
+                self._events.emit(
+                    EventType.PIPELINE_COMPLETED,
+                    {"workflow": workflow.name, "file": file_path.name},
+                    source="PipelineEngine",
+                )
+                return result
+
+            result = self._run_conversion(file_path, config)
 
             original_content = result.content
 
@@ -63,9 +72,11 @@ class PipelineEngine:
             self._export(result, config)
 
             processing_time = time.time() - start_time
-            self._save_quality_report(
-                file_path, original_content, result, config, processing_time
-            )
+
+            if config.get("diagnostics", False):
+                self._save_quality_report(
+                    file_path, original_content, result, config, processing_time
+                )
 
             self._events.emit(
                 EventType.PIPELINE_COMPLETED,
@@ -83,7 +94,90 @@ class PipelineEngine:
             )
             raise
 
-    def _run_conversion(self, file_path: Path) -> DocumentResult:
+    def _run_official_pipeline(self, file_path: Path, config: dict) -> DocumentResult:
+        """Orquestra a única pipeline MinerU oficial.
+
+        As regras permanecem nos módulos especializados; este método apenas
+        executa convert → normalize → anonymize → validate → export.
+        """
+        from src.document_pipeline.anonymize import anonymize_markdown
+        from src.document_pipeline.normalize import normalize_markdown
+        from src.document_pipeline.validate import save_validation_report, validate_markdown
+
+        converted = self._run_conversion(file_path, config)
+        progress = config.get("progress_callback")
+        self._events.emit(EventType.DOCUMENT_PROCESSED,
+                          {"file": file_path.name, "step": "normalization"},
+                          source="PipelineEngine")
+        if progress:
+            progress("normalization", {})
+        normalized_content = normalize_markdown(converted.content)
+        normalized = DocumentResult(
+            original_path=file_path, content=normalized_content,
+            metadata=dict(converted.metadata), metrics=converted.metrics,
+        )
+
+        self._events.emit(EventType.DOCUMENT_PROCESSED,
+                          {"file": file_path.name, "step": "anonymization"},
+                          source="PipelineEngine")
+        if progress:
+            progress("anonymization", {})
+        anon = anonymize_markdown(normalized_content)
+        state = (AnonymizationState.PROCESSED_WITH_CHANGES if anon.stats.get("total", 0)
+                 else AnonymizationState.PROCESSED_NO_CHANGES)
+        result = DocumentResult(
+            original_path=file_path, content=anon.content,
+            metadata={**normalized.metadata, "anonymization_stats": anon.stats},
+            anonymization_state=state, mapping=anon.placeholders,
+            metrics=normalized.metrics,
+        )
+
+        self._events.emit(EventType.DOCUMENT_PROCESSED,
+                          {"file": file_path.name, "step": "validation"},
+                          source="PipelineEngine")
+        if progress:
+            progress("validation", {})
+        validation = validate_markdown(anon.content)
+        output_dir = Path(config.get("output_path") or file_path.parent)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        if config.get("exports", {}).get("markdown", True):
+            (output_dir / f"{file_path.stem}.md").write_text(normalized_content, encoding="utf-8")
+        if config.get("exports", {}).get("anonymized", True):
+            (output_dir / f"{file_path.stem}_anon.md").write_text(anon.content, encoding="utf-8")
+        validation_path = output_dir / f"{file_path.stem}_validation.json"
+        save_validation_report(validation, validation_path)
+        result.metadata["validation"] = validation.to_dict()
+        result.metadata["validation_file"] = str(validation_path)
+        result.metadata["output_dir"] = str(output_dir)
+        return result
+
+    def _run_conversion(
+        self, file_path: Path, config: dict | None = None
+    ) -> DocumentResult:
+        """Converte o documento pelo mecanismo configurado.
+
+        MinerU é o caminho oficial usado pela interface. O caminho local é
+        mantido temporariamente para compatibilidade com automações legadas
+        enquanto a migração completa de normalização e validação é concluída.
+        """
+        if (config or {}).get("conversion_engine") == "mineru":
+            from src.engines.mineru_engine import MinerUEngine
+
+            mineru = MinerUEngine(
+                api_key=(config or {}).get("mineru_api_key"),
+                api_url=(config or {}).get("mineru_api_url"),
+                timeout=(config or {}).get("mineru_timeout", 60),
+                progress_callback=(config or {}).get("progress_callback"),
+            )
+            if mineru.can_convert(file_path):
+                result = mineru.convert(file_path)
+                self._events.emit(
+                    EventType.DOCUMENT_PROCESSED,
+                    {"file": file_path.name, "connector": "MinerU", "step": "conversion"},
+                    source="PipelineEngine",
+                )
+                return result
+
         connector = self._resolver.resolve(
             required_capabilities={Capability.MARKDOWN},
             file_path=file_path,
@@ -166,9 +260,18 @@ class PipelineEngine:
         output_path = config.get("output_path", Path("output"))
 
         for format_name, should_export in config.get("exports", {}).items():
-            if should_export and format_name in self._exporters.list_all():
-                exporter = self._exporters.get(format_name)
-                exporter.export(result, output_path)
+            if not should_export or format_name not in self._exporters.list_all():
+                continue
+
+            if format_name == "anonymized":
+                if result.anonymization_state not in (
+                    AnonymizationState.PROCESSED_WITH_CHANGES,
+                    AnonymizationState.PROCESSED_NO_CHANGES,
+                ):
+                    continue
+
+            exporter = self._exporters.get(format_name)
+            exporter.export(result, output_path)
 
     def _save_quality_report(
         self,
@@ -182,6 +285,8 @@ class PipelineEngine:
         from src.quality.quality_evaluator import QualityEvaluator
 
         output_path = config.get("output_path", Path("output"))
+        diag_path = output_path / "diagnostics"
+        diag_path.mkdir(parents=True, exist_ok=True)
         evaluator = QualityEvaluator()
 
         anonymized_content = result.content
@@ -196,7 +301,7 @@ class PipelineEngine:
 
         metrics.conversion.processing_time = processing_time
 
-        quality_path = output_path / f"{file_path.stem}_quality.json"
+        quality_path = diag_path / "quality.json"
         evaluator.save_report(metrics, quality_path)
 
         self._save_validation_report(file_path, anonymized_content, metadata, config)
@@ -212,6 +317,8 @@ class PipelineEngine:
         from src.validation.validation_engine import ValidationEngine
 
         output_path = config.get("output_path", Path("output"))
+        diag_path = output_path / "diagnostics"
+        diag_path.mkdir(parents=True, exist_ok=True)
         validator = ValidationEngine()
 
         validation_result = validator.validate(
@@ -220,5 +327,5 @@ class PipelineEngine:
             document_name=file_path.stem,
         )
 
-        validation_path = output_path / f"{file_path.stem}_validation.json"
+        validation_path = diag_path / "validation.json"
         validator.save_report(validation_result, validation_path)

@@ -43,19 +43,12 @@ Remover após migração completa dos workers (Sprint 4).
 
 ### ISSUE-007: Workers Ainda Usam Pipeline Antigo
 
-**Status:** Aberto
+**Status:** Resolvido
 **Severidade:** Média
-**Data Identificação:** 2026-07-07
+**Data Resolução:** 2026-07-20
 
-**Descrição:**
-`ui/workers.py` ainda importa de `processors/processor.py` em vez de usar a nova arquitetura.
-
-**Impacto:**
-- Pipeline antigo ainda é usado em produção
-- Nova arquitetura não está integrada à UI
-
-**Solução Planejada:**
-Migrar workers para usar ProcessingService (Sprint 4).
+**Solução:**
+Workers migrados para usar ProcessingService. Pipeline antigo mantido apenas para compatibilidade legada.
 
 ---
 
@@ -122,6 +115,28 @@ Pipeline configurável com workflows, capability resolver e policies.
 
 ---
 
+### ISSUE-009: SpacyConnector Não Registrado no Pipeline
+
+**Status:** Resolvido
+**Severidade:** Alta
+**Data Resolução:** 2026-07-20
+
+**Solução:**
+`SpacyConnector` registrado em `ui/app.py`. Pipeline de anonimização agora usa 3 camadas: Regex → spaCy → LegalContext.
+
+---
+
+### ISSUE-010: PyMuPDFConnector Sem Formatação Markdown
+
+**Status:** Resolvido
+**Severidade:** Média
+**Data Resolução:** 2026-07-20
+
+**Solução:**
+Heurísticas de markdown implementadas: títulos (maiúsculas, padrão jurídico), listas, numeração.
+
+---
+
 ## Atualizações
 
 | Data | Issue | Status | Resolução |
@@ -131,8 +146,10 @@ Pipeline configurável com workflows, capability resolver e policies.
 | 2026-07-07 | ISSUE-003 | Resolvido | Workflows + CapabilityResolver |
 | 2026-07-07 | ISSUE-005 | Aberto | Sprint 4 |
 | 2026-07-07 | ISSUE-006 | Aberto | Sprint 4 |
-| 2026-07-07 | ISSUE-007 | Aberto | Sprint 4 |
+| 2026-07-20 | ISSUE-007 | Resolvido | Workers migrados para ProcessingService |
+| 2026-07-20 | ISSUE-009 | Resolvido | SpacyConnector registrado |
+| 2026-07-20 | ISSUE-010 | Resolvido | Heurísticas markdown |
 
 ---
 
-**Última atualização:** 2026-07-07
+**Última atualização:** 2026-07-20

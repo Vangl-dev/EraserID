@@ -316,6 +316,11 @@ class LegalContextRecognizer:
         # Aplicar substituições em ordem reversa
         replacements.sort(key=lambda x: x[0], reverse=True)
         for start, end, replacement in replacements:
-            texto = texto[:start] + replacement + texto[end:]
+            substituto = replacement
+            if start > 0 and texto[start - 1] not in (" ", "\n", "\t", "(", "["):
+                substituto = " " + substituto
+            if end < len(texto) and texto[end] not in (" ", "\n", "\t", ")", "]", ".", ",", ";", ":", "!", "?"):
+                substituto = substituto + " "
+            texto = texto[:start] + substituto + texto[end:]
 
         return texto, mapa, stats

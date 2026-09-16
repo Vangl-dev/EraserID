@@ -2,18 +2,23 @@ from PySide6.QtGui import QColor
 
 
 class Colors:
-    Background = QColor(245, 245, 245)
+    Background = QColor(248, 249, 250)
     Surface = QColor(255, 255, 255)
-    SurfaceHover = QColor(240, 240, 240)
-    SurfaceBorder = QColor(220, 220, 220)
+    SurfaceHover = QColor(241, 243, 245)
+    SurfaceBorder = QColor(229, 231, 235)
 
-    Primary = QColor(61, 174, 233)
-    PrimaryHover = QColor(41, 154, 213)
-    PrimaryBorder = QColor(51, 164, 223)
+    Primary = QColor(37, 99, 235)
+    PrimaryHover = QColor(29, 78, 216)
+    PrimaryBorder = QColor(59, 130, 246)
+    PrimaryLight = QColor(239, 246, 255)
 
-    TextPrimary = QColor(35, 35, 35)
-    TextSecondary = QColor(100, 100, 100)
-    TextMuted = QColor(150, 150, 150)
+    TextPrimary = QColor(17, 24, 39)
+    TextSecondary = QColor(107, 114, 128)
+    TextMuted = QColor(156, 163, 175)
 
-    Success = QColor(39, 174, 96)
-    Error = QColor(192, 57, 43)
+    Success = QColor(22, 163, 74)
+    SuccessLight = QColor(220, 252, 231)
+    Error = QColor(220, 38, 38)
+    ErrorLight = QColor(254, 226, 226)
+    Warning = QColor(234, 179, 8)
+    WarningLight = QColor(254, 249, 195)

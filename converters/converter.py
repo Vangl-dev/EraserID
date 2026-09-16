@@ -3,18 +3,26 @@ from pathlib import Path
 import fitz
 from markitdown import MarkItDown
 
+from src.connectors.local.pymupdf_connector import (
+    _extrair_blocos_pdf,
+    _aplicar_heuristicas_blocos,
+    _aplicar_heuristicas_markdown,
+)
+
 
 def converter_pdf(arquivo):
+    blocos = _extrair_blocos_pdf(arquivo)
+
+    if blocos:
+        return _aplicar_heuristicas_blocos(blocos)
+
     pdf = fitz.open(arquivo)
-
     texto = ""
-
     for pagina in pdf:
         texto += pagina.get_text()
-
     pdf.close()
 
-    return texto
+    return _aplicar_heuristicas_markdown(texto)
 
 
 def converter_para_markdown(arquivo):
