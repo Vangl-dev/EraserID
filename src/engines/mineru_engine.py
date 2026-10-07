@@ -192,7 +192,9 @@ class MinerUClient:
         self._validate_url_scheme(upload_url, "upload")
         try:
             with file_path.open("rb") as source:
-                response = self._session.put(upload_url, data=source, timeout=self._timeout)
+                # Requisição independente: a Session carrega
+                # Content-Type: application/json, que invalida a assinatura OSS.
+                response = requests.put(upload_url, data=source, timeout=self._timeout)
         except requests.RequestException as exc:
             raise MinerUAPIError("Falha ao enviar arquivo ao MinerU") from exc
         if response.status_code not in (200, 201):

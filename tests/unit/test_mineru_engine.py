@@ -1,7 +1,10 @@
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
-from src.engines.mineru_engine import APIMode, MinerUClient, MinerUEngine
+import pytest
+import requests
+
+from src.engines.mineru_engine import APIMode, MinerUAPIError, MinerUClient, MinerUEngine
 
 
 SAMPLE_PDF = Path("tests/fixtures/pdf/peticoes/peticao_simples.pdf")
@@ -64,3 +67,143 @@ def test_engine_accepts_official_mineru_formats():
     assert engine.can_convert(Path("documento.docx"))
     assert engine.can_convert(Path("imagem.png"))
     assert not engine.can_convert(Path("documento.odt"))
+
+
+# ---------------------------------------------------------------------------
+# Regressão: upload PUT para URL assinada do OSS não pode herdar os headers
+# da Session (Content-Type: application/json invalida a assinatura -> HTTP 403)
+# ---------------------------------------------------------------------------
+
+SIGNED_URL = "https://mineru.oss-cn-shanghai.aliyuncs.com/api-upload/extract/arquivo.png?Expires=0&Signature=xxx"
+
+
+def _client_with_session() -> MinerUClient:
+    """Cliente em modo AGENT com Session contendo Content-Type: application/json."""
+    client = MinerUClient(api_key="", api_url="https://mineru.net/api/v4")
+    client._session.headers.update({"Content-Type": "application/json"})
+    return client
+
+
+def test_upload_put_nao_herda_content_type_da_session(tmp_path: Path):
+    """O PUT para a URL assinada NÃO usa a Session (sem Content-Type: application/json)."""
+    document = tmp_path / "documento.png"
+    document.write_bytes(b"conteudo-do-arquivo")
+
+    client = _client_with_session()
+    client._session = MagicMock()  # se _upload usasse a Session, o teste falharia
+    response = MagicMock()
+    response.status_code = 200
+
+    with patch("src.engines.mineru_engine.requests.put", return_value=response) as put_mock:
+        client._upload(document, SIGNED_URL)
+
+    put_mock.assert_called_once()
+    assert put_mock.call_args.args[0] == SIGNED_URL
+    # A Session nunca deve ser usada no PUT:
+    client._session.put.assert_not_called()
+
+
+def test_upload_put_nao_envia_content_type_application_json(tmp_path: Path):
+    """Header efetivamente enviado no PUT não pode conter Content-Type da Session."""
+    document = tmp_path / "documento.png"
+    document.write_bytes(b"conteudo-do-arquivo")
+
+    client = _client_with_session()
+    captured: dict = {}
+
+    def fake_request(self, method, url, **kwargs):
+        captured["method"] = method
+        captured["url"] = url
+        captured["headers"] = {**dict(self.headers), **dict(kwargs.get("headers") or {})}
+        body = kwargs.get("data")
+        captured["body"] = body.read() if hasattr(body, "read") else body
+        resp = MagicMock()
+        resp.status_code = 200
+        return resp
+
+    with patch.object(requests.Session, "request", fake_request):
+        client._upload(document, SIGNED_URL)
+
+    assert captured["method"].upper() == "PUT"
+    assert captured["url"] == SIGNED_URL
+    assert captured["headers"].get("Content-Type") != "application/json"
+    assert captured["body"] == b"conteudo-do-arquivo"
+
+
+def test_upload_put_envia_o_arquivo_normalmente(tmp_path: Path):
+    """O upload continua enviando o conteúdo do arquivo via data=<stream>."""
+    document = tmp_path / "documento.png"
+    document.write_bytes(b"conteudo-do-arquivo")
+
+    client = _client_with_session()
+    captured: dict = {}
+
+    def fake_put(url, data=None, timeout=None):
+        captured["url"] = url
+        captured["body"] = data.read()  # lido enquanto o arquivo está aberto
+        captured["timeout"] = timeout
+        resp = MagicMock()
+        resp.status_code = 200
+        return resp
+
+    with patch("src.engines.mineru_engine.requests.put", side_effect=fake_put):
+        client._upload(document, SIGNED_URL)
+
+    assert captured["url"] == SIGNED_URL
+    assert captured["body"] == b"conteudo-do-arquivo"
+    assert captured["timeout"] == client._timeout
+
+
+def test_upload_put_aceita_status_201(tmp_path: Path):
+    document = tmp_path / "documento.png"
+    document.write_bytes(b"dados")
+
+    client = _client_with_session()
+    response = MagicMock()
+    response.status_code = 201
+
+    with patch("src.engines.mineru_engine.requests.put", return_value=response):
+        client._upload(document, SIGNED_URL)
+
+
+def test_upload_put_erro_http_continua_lancando_403(tmp_path: Path):
+    """Falha do PUT ainda gera 'Falha no upload: HTTP 403'."""
+    document = tmp_path / "documento.png"
+    document.write_bytes(b"dados")
+
+    client = _client_with_session()
+    response = MagicMock()
+    response.status_code = 403
+
+    with patch("src.engines.mineru_engine.requests.put", return_value=response):
+        with pytest.raises(MinerUAPIError, match="Falha no upload: HTTP 403"):
+            client._upload(document, SIGNED_URL)
+
+
+def test_upload_rejeita_url_nao_https(tmp_path: Path):
+    """Hardening P5 continua ativo no upload."""
+    document = tmp_path / "documento.png"
+    document.write_bytes(b"dados")
+
+    client = _client_with_session()
+
+    with pytest.raises(MinerUAPIError, match="não utiliza HTTPS"):
+        client._upload(document, "http://mineru.oss-cn-shanghai.aliyuncs.com/arquivo.png")
+
+
+def test_requisicoes_da_api_continuam_usando_a_session():
+    """O POST de solicitação de upload segue usando a Session (JSON da API)."""
+    client = _client_with_session()
+    client._session = MagicMock()
+    response = MagicMock()
+    response.status_code = 200
+    response.json.return_value = {
+        "code": 0,
+        "data": {"task_id": "t-1", "file_url": "https://upload.test/f"},
+    }
+    client._session.request.return_value = response
+
+    client._request_upload_url(Path("documento.png"))
+
+    client._session.request.assert_called_once()
+    assert client._session.request.call_args.args[0] == "POST"
