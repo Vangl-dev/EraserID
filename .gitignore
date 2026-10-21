@@ -16,3 +16,5 @@ build/
 packaging/windows/dist/
 packaging/windows/build/
 packaging/windows/*.spec.bak
+
+.claude/settings.local.json

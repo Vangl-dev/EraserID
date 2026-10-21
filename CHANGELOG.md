@@ -19,6 +19,33 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ---
 
+## [Não lançado]
+
+### Segurança
+
+- O PDF é tarjado localmente antes do envio ao MinerU; antes, o arquivo original era enviado (DECISION-015)
+- Conferência do PDF tarjado bloqueia o envio se restar algum dado detectado
+- Metadados, anexos, links e scripts são removidos da cópia enviada
+- O nome do arquivo enviado é aleatório
+- Cada página é enviada uma única vez (antes, o documento inteiro era reenviado a cada página)
+- PDFs digitalizados são recusados; DOCX/ODT/TXT/HTML passam a ser convertidos localmente
+
+### Anonimização
+
+- Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
+- `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
+
+### Organização
+
+- Registro de bugs em `docs/BUGS.md` e testes de não regressão em `tests/regression/`
+- Regras de desenvolvimento em `AGENTS.md` (lido também pelo `CLAUDE.md`) e próximas etapas em `docs/ROADMAP.md`
+- Documentos de fases anteriores movidos para `docs/historico/`; `DECISIONS.md` movido para `docs/`
+- Removidos: árvore v1 (`anonymizer/`, `converters/`, `processors/`, `exporters/`), `experiments/`, `src/config/`, benchmark (`src/benchmark/`, scripts e testes) e motores locais não usados (PyMuPDF, MarkItDown, Docling, OCR vazio)
+- README corrigido: descrevia spaCy, LegalContextRecognizer e detecção de OAB/placa/NIT no caminho oficial, que usa só regras
+- Manifesto Flatpak passa a copiar `src/` em vez da árvore v1
+
+---
+
 ## [3.3.0] - 2026-07-20
 
 Sprint 3.3 — UX e Limpeza da Saída.

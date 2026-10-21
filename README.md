@@ -6,80 +6,52 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 
 ## Conversão MinerU
 
-A interface usa a pipeline oficial `MinerU → normalização → anonimização → validação → exportação`. Configure a API criando `.env` a partir de `.env.example`; nunca inclua a chave no código ou no Git. Sem `MINERU_API_KEY`, o aplicativo utiliza a Agent API, sujeita a limites por IP.
+A interface usa a pipeline oficial `tarja local → MinerU → normalização → anonimização → validação → exportação`. Configure a API criando `.env` a partir de `.env.example`; nunca inclua a chave no código ou no Git. Sem `MINERU_API_KEY`, o aplicativo utiliza a Agent API, sujeita a limites por IP.
+
+**Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. Somente PDFs digitais são enviados; PDFs digitalizados são recusados e DOCX/ODT/TXT/HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
 
 Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são agrupados em faixas de progresso, mas preservam um marcador `<!-- PAGE:N -->` por página. Por padrão, os arquivos `documento.md`, `documento_anon.md` e `documento_validation.json` são salvos ao lado do documento de origem; a pasta de saída pode ser escolhida na interface.
 
 ## Funcionalidades
 
-- Conversão automática para Markdown
-- Anonimização híbrida (Regex + spaCy NER + LegalContextRecognizer)
-- Detecção de: CPF, CNPJ, e-mail, telefone, processo, RG, OAB, placas, nomes, endereços, empresas
-- LegalContextRecognizer: 19 padrões jurídicos (Sr., Dr., Autor, Réu, etc.)
-- QualityEvaluator: métricas de qualidade automáticas
-- ValidationEngine: parecer de segurança para envio a IA
-- Processamento individual ou em lote
-- Drag & Drop nativo
-- Cópia direta para área de transferência
+- Conversão de PDF para Markdown pelo MinerU, com OCR em português
+- Tarja local dos dados pessoais antes do envio (o MinerU só recebe o PDF tarjado)
+- Segunda anonimização, sobre o Markdown devolvido, e validação final
+- Conversão local de DOCX, ODT, TXT e HTML, sem envio externo
+- Processamento individual ou em lote, com Drag & Drop
+- Integração com o Dolphin (KDE) e linha de comando
 - Interface desktop com tema nativo Qt/KDE
-- Persistência de configurações
-- Conversão MinerU com OCR em português e processamento assíncrono
 
 ## Formatos suportados
 
-| Formato | Entrada |
-|---------|---------|
-| PDF, DOCX e imagem suportada pelo MinerU | Sim |
+| Formato | Conversão |
+|---------|-----------|
+| PDF digital | MinerU, após tarja local |
+| PDF digitalizado (imagem) | Recusado (ainda não pode ser tarjado) |
+| DOCX, ODT, TXT, HTML | Local, sem envio |
 
 ## Saídas geradas
 
-- Markdown original
-- Markdown anonimizado
-- YAML com mapeamento das substituições
-- quality.json (métricas de qualidade)
-- validation.json (parecer de segurança)
+- `documento.md`: Markdown com os dados originais, restaurados localmente
+- `documento_anon.md`: Markdown anonimizado, para enviar à IA
+- `documento_validation.json`: resultado da validação final
 
 ## Anonimização
 
-O EraserID utiliza um sistema de anonimização híbrida:
+A detecção é feita por regras, no computador (`src/document_pipeline/anonymize.py`):
 
-### Regex (padrões)
-- CPF, CNPJ, RG, OAB
-- E-mail, Telefone
-- Processo judicial
-- Placas de veículo
-- NIT, PIS, CNH
-- Endereço IP
+- CPF, CNPJ, RG, CEP, e-mail, telefone e conta bancária
+- Endereços (rua, avenida, travessa etc. seguidos de número)
+- Nomes após tratamento (Sr., Sra., Dr., Dra.) ou rótulo processual
+  (Requerente, Requerido, Autor, Réu, Testemunha etc.)
+- Nomes em maiúsculas com três ou mais palavras
 
-### spaCy NER (reconhecimento de entidades)
-- Nomes de pessoas
-- Empresas e organizações
-- Endereços e localidades
-- Cidades e estados
+Leis, artigos, tribunais e números de processo são preservados. Cada dado vira
+um placeholder (`[CPF_001]`, `[PESSOA_002]`), e o mesmo dado recebe sempre o
+mesmo placeholder.
 
-### LegalContextRecognizer (regras jurídicas)
-- Títulos de tratamento (Sr., Sra., Dr., Dra.)
-- Partes processuais (Autor, Réu, Reclamante)
-- Inventário (Inventariante, Outorgante)
-- Testemunhas e depoentes
-- Advogados e magistrados
-
-### Validação de Segurança
-
-O ValidationEngine classifica o documento em 4 níveis:
-
-| Nível | Score | Significado |
-|-------|-------|-------------|
-| VERDE | 90-100 | Documento aparentemente seguro |
-| AMARELO | 70-89 | Pequenas entidades remanescentes |
-| LARANJA | 50-69 | Diversas entidades sensíveis |
-| VERMELHO | 0-49 | NÃO recomendado para envio |
-
-### Vantagens
-- Funciona 100% offline
-- Modelo de linguagem local (~13MB)
-- Compatível com BigLinux e Windows
-- Não depende de internet ou APIs externas
+Os limites conhecidos (OAB, nomes de duas palavras, falsos positivos) estão
+em [docs/BUGS.md](docs/BUGS.md) e [docs/LIMITACOES.md](docs/LIMITACOES.md).
 
 ## Instalação
 
@@ -192,61 +164,35 @@ EraserID/
 ├── main.py                     # Ponto de entrada (GUI)
 ├── cli.py                      # Ponto de entrada (CLI)
 ├── app_info.py                 # Metadados e versão
-├── run.sh                      # Script de execução
-├── run-dev.sh                  # Script de dev (distrobox)
-├── requirements.txt            # Dependências
-├── src/                        # Núcleo da aplicação
-│   ├── core/                   # Interfaces e modelos (puro)
-│   │   ├── interfaces/         # Protocols (Connector, Exporter, Workflow)
-│   │   ├── models/             # Dataclasses (DocumentResult, AnonymizationState)
-│   │   ├── capabilities.py     # Capability Flag enum
-│   │   └── document_validator.py
-│   ├── engines/                # Motores de conversão
-│   │   ├── base.py             # ConversionEngine (interface)
-│   │   ├── pymupdf_engine.py   # Motor PDF
-│   │   ├── markitdown_engine.py # Motor DOCX/ODT/TXT/HTML
-│   │   ├── docling_engine.py   # Motor avançado (experimental)
-│   │   ├── mineru_engine.py    # Motor MinerU (oficial)
-│   │   └── ocr_engine.py       # Placeholder
-│   ├── document_pipeline/      # Pipeline oficial
-│   │   ├── normalize.py        # Normalização de Markdown
-│   │   ├── anonymize.py        # Anonimização de dados sensíveis
-│   │   └── validate.py         # Validação pós-anonimização
-│   ├── connectors/             # Conexões com fontes de processamento
-│   │   ├── local/              # PyMuPDF, MarkItDown, Regex, spaCy
-│   │   └── remote/             # Futuro
-│   ├── adapters/               # Normalização de resultados
-│   ├── exporters/              # Geração de saída (Markdown, YAML)
-│   ├── workflows/              # Sequências de etapas
-│   ├── registries/             # Catálogos de implementações
-│   ├── resolver/               # Resolução baseada em capabilities
-│   ├── policies/               # Regras de processamento
-│   ├── services/               # Orquestração (PipelineEngine, EventBus)
-│   ├── benchmark/              # Framework de benchmark
-│   └── config/                 # Configuração centralizada
-├── ui/                         # Interface gráfica (MVVM)
-│   ├── app.py                  # Bootstrap
-│   ├── main_window.py          # Router entre views
-│   ├── progress_window.py      # Janela de progresso (Dolphin)
-│   ├── views/                  # Telas
-│   ├── viewmodels/             # Estado + lógica de apresentação
-│   ├── widgets/                # Componentes atômicos
-│   └── design_system/          # Tokens visuais
-├── tests/                      # Testes
-│   ├── unit/                   # Testes unitários
-│   ├── integration/            # Testes de integração
-│   └── fixtures/               # Dados de teste
-├── docs/                       # Documentação
-├── scripts/                    # Scripts utilitários
-│   ├── eraserid-launcher.sh    # Launcher para Dolphin Service Menu
-│   ├── run_benchmark.py        # Executa benchmark
-│   └── generate_pdfs.py        # Gera PDFs de teste
-├── packaging/                  # Empacotamento
-│   ├── windows/                # PyInstaller
-│   ├── linux/                  # Atalho, instalação e Service Menu
-│   └── flatpak/                # Flatpak
-├── experiments/                # Provas de conceito
-└── resources/                  # Ícones e assets
+├── run.sh / run-dev.sh         # Execução (direta / distrobox)
+├── AGENTS.md                   # Regras de desenvolvimento (pessoas e IAs)
+├── src/
+│   ├── document_pipeline/      # Caminho oficial
+│   │   ├── redact.py           # Tarja local do PDF antes do envio
+│   │   ├── anonymize.py        # Detecção por regras e placeholders
+│   │   ├── normalize.py        # Normalização do Markdown
+│   │   └── validate.py         # Validação final
+│   ├── engines/
+│   │   └── mineru_engine.py    # Único ponto de envio externo
+│   ├── services/               # PipelineEngine, ProcessingService, EventBus
+│   ├── connectors/local/       # Conversão local (formatos que não são PDF)
+│   ├── core/, registries/, resolver/, policies/, workflows/, exporters/, adapters/
+│   ├── quality/, validation/   # Diagnósticos do caminho local
+│   └── bootstrap.py
+├── ui/                         # Interface (janela principal e janela do Dolphin)
+├── tests/
+│   ├── unit/, integration/     # Testes
+│   ├── regression/             # Não regressão dos bugs de docs/BUGS.md
+│   └── fixtures/               # Documentos fictícios
+├── docs/
+│   ├── BUGS.md                 # Registro de bugs
+│   ├── ROADMAP.md              # Próximas etapas
+│   ├── DECISIONS.md            # Decisões de arquitetura
+│   ├── LIMITACOES.md           # Limites conhecidos
+│   └── historico/              # Documentos de fases anteriores
+├── scripts/                    # Launcher do Dolphin e geração de PDFs de teste
+├── packaging/                  # Windows (PyInstaller), Linux, Flatpak
+└── resources/                  # Ícones
 ```
 
 ## Ambiente Oficial de Desenvolvimento

@@ -352,6 +352,35 @@ Enquanto essa capability não existir, a aplicação NÃO deverá sugerir ao usu
 
 ---
 
+### DECISION-015: Tarja local obrigatória antes do envio ao MinerU
+
+**Status:** Aceita (2026-10-21)
+**Data:** 2026-10-20
+**Autor:** VanglDev
+
+#### Contexto
+O fluxo oficial enviava o documento original ao MinerU e só anonimizava o
+Markdown devolvido: os dados pessoais saíam do computador. Converter
+localmente com qualidade equivalente não é viável no hardware disponível.
+
+#### Decisão
+Implementar a capability da DECISION-014 para PDFs digitais: o `MinerUEngine`
+tarja o PDF localmente (`src/document_pipeline/redact.py`) e envia apenas a
+cópia tarjada. O envio é **bloqueado** quando:
+- o arquivo não é PDF ou tem página digitalizada (imagem);
+- a conferência do arquivo tarjado encontra algum dado detectado.
+
+Esta decisão restringe a DECISION-013 para o MinerU: o bloqueio não é um
+julgamento sobre o documento, e sim a impossibilidade técnica de tarjá-lo.
+
+#### Consequências
+- Nenhum dado detectado sai do computador
+- DOCX, ODT, TXT e HTML são convertidos localmente
+- PDFs digitalizados ficam indisponíveis até existir OCR local
+- A proteção depende da detecção: dado não detectado não é tarjado
+
+---
+
 ## Decisões Recentes
 
 | Data | DECISION | Status | Resumo |
@@ -370,13 +399,15 @@ Enquanto essa capability não existir, a aplicação NÃO deverá sugerir ao usu
 | 2026-07-07 | DECISION-012 | Aceita | Pipeline Obrigatório de Privacidade |
 | 2026-07-07 | DECISION-013 | Aceita | Princípio de Autonomia do Usuário |
 | 2026-07-07 | DECISION-014 | Registrada | PDF Layout Preserving Anonymization |
+| 2026-10-20 | DECISION-015 | Aceita | Tarja local obrigatória antes do MinerU |
 
 ## Referências
 
-- [Arquitetura](ARCHITECTURE.md)
-- [PROJECT_MEMORY](PROJECT_MEMORY.md)
+- [AGENTS.md](../AGENTS.md) — arquitetura atual e regras de desenvolvimento
 - [ROADMAP](ROADMAP.md)
-- [SECURITY](SECURITY.md)
+- [BUGS](BUGS.md)
+- [SECURITY](../SECURITY.md)
+- [Documentos históricos](historico/) — inclui ARCHITECTURE.md e PROJECT_MEMORY.md antigos
 
 ---
 

@@ -27,10 +27,7 @@ modules:
 
       - cp -r *.py /app/lib/eraserid/
       - cp -r ui/ /app/lib/eraserid/
-      - cp -r converters/ /app/lib/eraserid/
-      - cp -r processors/ /app/lib/eraserid/
-      - cp -r anonymizer/ /app/lib/eraserid/
-      - cp -r exporters/ /app/lib/eraserid/
+      - cp -r src/ /app/lib/eraserid/
       - cp -r resources/ /app/share/eraserid/
       - cp resources/icon256.png /app/share/icons/hicolor/256x256/apps/io.vangldev.EraserID.png
 
