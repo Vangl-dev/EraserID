@@ -271,9 +271,11 @@ class MinerUClient:
 
         if not result_url.lower().endswith(".zip"):
             # --- P6: Streaming para conteúdo não-ZIP ---
-            chunks: list[str] = []
+            # Lê bytes: sem charset no cabeçalho, decode_unicode devolveria bytes, e
+            # para text/* o requests presume ISO-8859-1, o que estraga os acentos.
+            chunks: list[bytes] = []
             total_read = 0
-            for chunk in response.iter_content(chunk_size=64 * 1024, decode_unicode=True):
+            for chunk in response.iter_content(chunk_size=64 * 1024):
                 if chunk:
                     total_read += len(chunk)
                     if total_read > MAX_DECOMPRESSED_BYTES:
@@ -283,7 +285,11 @@ class MinerUClient:
                         )
                     chunks.append(chunk)
             response.close()
-            return "".join(chunks)
+            raw = b"".join(chunks)
+            try:
+                return raw.decode("utf-8")
+            except UnicodeDecodeError:
+                return raw.decode(response.encoding or "latin-1", errors="replace")
 
         # --- P1+P6: ZIP com streaming + verificação de segurança ---
         raw_chunks: list[bytes] = []

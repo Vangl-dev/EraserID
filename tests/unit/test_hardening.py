@@ -192,7 +192,7 @@ class TestP6StreamingDownload:
 
     def test_streaming_nao_zip(self) -> None:
         """Download de conteúdo não-ZIP deve usar streaming."""
-        chunks = ["chunk1", "chunk2", "chunk3"]
+        chunks = [b"chunk1", b"chunk2", b"chunk3"]  # requests entrega bytes
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.headers = {}

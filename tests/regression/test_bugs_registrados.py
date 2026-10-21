@@ -6,6 +6,7 @@ corrigir, remova o marcador ``xfail`` e atualize o status em docs/BUGS.md.
 """
 
 import io
+import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -82,9 +83,40 @@ def test_sec_007_email_partido_no_fim_da_linha_e_tarjado(tmp_path):
 # --- Abertos: o teste passa enquanto o bug existir --------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="ANON-001 aberto: anonimizador oficial não detecta OAB")
-def test_anon_001_numero_da_oab_e_anonimizado():
-    assert "123.456" not in anonymize_markdown("Advogada OAB/SP 123.456").content
+@pytest.mark.parametrize("texto", [
+    "Advogada OAB/SP 123.456",
+    "Dra. Fulana, OAB/SP nº 123.456, advogada",
+    "inscrita na OAB/SP sob o nº 123.456",
+    "OAB nº 123.456/SP",
+    "OAB-SP 123456",
+    "OAB/SP, sob o n. 123.456",
+])
+def test_anon_001_numero_da_oab_e_anonimizado(texto):
+    content = anonymize_markdown(texto).content
+    assert "123.456" not in content and "123456" not in content
+    assert "[OAB_001]" in content
+
+
+@pytest.mark.parametrize("texto, numero, prefixo", [
+    ("veículo de placa ABC-1D23, cor prata", "ABC-1D23", "PLACA"),
+    ("placa nº ABC1234", "ABC1234", "PLACA"),
+    ("PIS/PASEP 123.45678.90-1", "123.45678.90-1", "PIS"),
+    ("NIT: 12345678901", "12345678901", "PIS"),
+    ("CNH nº 01234567890", "01234567890", "CNH"),
+])
+def test_anon_001_documentos_com_rotulo_sao_anonimizados(texto, numero, prefixo):
+    content = anonymize_markdown(texto).content
+    assert numero not in content
+    assert f"[{prefixo}_001]" in content
+
+
+@pytest.mark.parametrize("texto", [
+    "condenação ao pagamento de R$ 123.456,00",
+    "nos termos do CPC-2015 e do art. 1.234 do Código Civil",
+    "prerrogativa da OAB, conforme art. 133 da Constituição",
+])
+def test_anon_001_valores_e_normas_nao_viram_documento(texto):
+    assert anonymize_markdown(texto).content == texto
 
 
 @pytest.mark.xfail(strict=True, reason="ANON-003 aberto: nome de 2 palavras sem rótulo")
@@ -93,24 +125,43 @@ def test_anon_003_nome_de_duas_palavras_na_qualificacao_e_anonimizado():
     assert "MARIA SILVA" not in content
 
 
-@pytest.mark.xfail(strict=True, reason="OBS-4 aberto: rótulo com IGNORECASE aceita qualquer palavra")
-def test_obs_4_rotulo_processual_nao_marca_frase_comum_como_pessoa():
-    assert anonymize_markdown("O autor pede tutela urgente.").content == "O autor pede tutela urgente."
+@pytest.mark.parametrize("texto", [
+    "O autor pede tutela urgente.",
+    "a mãe recebeu pensão por morte",
+    "a Requerente celebrou com o Requerido contrato de fornecimento de mercadorias",
+    "O Requerido deixou de pagar as parcelas descritas na tabela abaixo",
+])
+def test_obs_4_rotulo_processual_nao_marca_frase_comum_como_pessoa(texto):
+    assert anonymize_markdown(texto).content == texto
 
 
-@pytest.mark.xfail(strict=True, reason="OBS-3 aberto: validação ignora linhas que começam com '['")
+@pytest.mark.parametrize("texto, nome", [
+    ("Requerente: MARIANA SOUZA FERREIRA, brasileira", "MARIANA SOUZA FERREIRA"),
+    ("Requerido: José da Silva Antunes, brasileiro", "José da Silva Antunes"),
+    ("requerido JOSÉ DA SILVA, brasileiro", "JOSÉ DA SILVA"),
+    ("filho de mãe Maria Aparecida Souza", "Maria Aparecida Souza"),
+    ("assistido pela Dra. Helena Duarte Ribeiro", "Helena Duarte Ribeiro"),
+])
+def test_obs_4_nomes_apos_rotulo_continuam_anonimizados(texto, nome):
+    content = anonymize_markdown(texto).content
+    assert nome not in content
+    assert "[PESSOA_001]" in content
+
+
 def test_obs_3_validacao_encontra_cpf_em_linha_que_comeca_com_placeholder():
     assert validate_markdown(f"[PESSOA_001], CPF {CPF}").valid is False
 
 
-@pytest.mark.xfail(strict=True, reason="OBS-1 aberto: validation.json grava o dado residual em claro")
 def test_obs_1_relatorio_de_validacao_nao_contem_o_dado_pessoal(tmp_path):
     report = tmp_path / "validation.json"
-    save_validation_report(validate_markdown(f"Texto com CPF {CPF} esquecido."), report)
-    assert CPF not in report.read_text(encoding="utf-8")
+    result = validate_markdown(f"Texto com CPF {CPF} esquecido.\nAdvogada OAB/SP 123.456")
+    save_validation_report(result, report)
+
+    saved = report.read_text(encoding="utf-8")
+    assert CPF not in saved and "123.456" not in saved
+    assert result.sensitive_data == ["cpf (linha 1)", "oab (linha 2)"]  # tipo e linha, sem o valor
 
 
-@pytest.mark.xfail(strict=True, reason="OBS-5 aberto: download sem charset quebra o join", raises=TypeError)
 def test_obs_5_download_markdown_sem_charset_funciona():
     response = requests.models.Response()
     response.status_code = 200
@@ -124,9 +175,101 @@ def test_obs_5_download_markdown_sem_charset_funciona():
         assert client._download("https://cdn.mineru.net/full.md") == "# Petição"
 
 
+def test_obs_5_markdown_utf8_nao_e_lido_como_latin1():
+    # Para text/* sem charset, o requests presume ISO-8859-1 e estragaria os acentos.
+    response = requests.models.Response()
+    response.status_code = 200
+    response.raw = io.BytesIO("Ação de Cobrança".encode("utf-8"))
+    response.headers["Content-Type"] = "text/markdown"
+    response.encoding = "ISO-8859-1"
+    client = MinerUClient.__new__(MinerUClient)
+    client._progress = None
+    client._timeout = 5
+
+    with patch("src.engines.mineru_engine.requests.get", return_value=response):
+        assert client._download("https://cdn.mineru.net/full.md") == "Ação de Cobrança"
+
+
 def test_registro_lista_todos_os_ids_testados_aqui():
     """Todo ID usado nesta suíte precisa existir em docs/BUGS.md."""
     registry = (Path(__file__).parents[2] / "docs" / "BUGS.md").read_text(encoding="utf-8")
     for bug_id in ("SEC-003", "SEC-004", "SEC-007", "ANON-001", "ANON-003",
-                   "OBS-1", "OBS-3", "OBS-4", "OBS-5"):
+                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004"):
         assert f"**{bug_id}**" in registry, bug_id
+
+
+def test_anon_001_oab_e_tarjada_no_pdf_enviado(tmp_path):
+    source = _pdf(tmp_path / "assinatura.pdf",
+                  "Termos em que pede deferimento. Dra. Helena Duarte Ribeiro, OAB/SP nº 123.456")
+
+    result = redact_pdf(source, tmp_path / "tarjado.pdf")
+
+    final = _text(result.pdf_path)
+    assert "123.456" not in final
+    assert "[OAB_001]" in final
+
+
+@pytest.mark.parametrize("texto, vestigios", [
+    ("residente na Rua das Flores, n. 123, Jardim América, São Paulo/SP", ["Flores", "123", "América"]),
+    ("domiciliado na Av. Paulista, 1.578, conjunto 12, Bela Vista", ["Paulista", "578", "conjunto 12", "Bela Vista"]),
+    ("com sede na Rua 7 de Setembro, 100, Centro", ["Setembro", "100"]),
+    ("residente na Rua Dr. Arnaldo, 455", ["Arnaldo", "455"]),
+    ("residente à Alameda Santos, s/n, Jardins", ["Santos", "Jardins"]),
+    ("residente na Estrada do Campo Limpo, km 12, casa 3", ["Campo Limpo", "km 12", "casa 3"]),
+    ("residente na R. Augusta, 2.000, sala 5", ["Augusta", "2.000", "sala 5"]),
+    ("residente na Rua das Flores, nº 123, apto. 45, Bairro Centro", ["Flores", "apto. 45", "Bairro Centro"]),
+])
+def test_anon_004_enderecos_comuns_sao_anonimizados_por_inteiro(texto, vestigios):
+    content = anonymize_markdown(texto).content
+    assert "[ENDERECO_001]" in content
+    for vestigio in vestigios:
+        assert vestigio not in content, vestigio
+
+
+@pytest.mark.parametrize("texto", [
+    "a rua principal tem 2 faixas",
+    "a avenida de acesso fica a 3 km",
+    "Rua sem saída, conforme art. 5º",
+])
+def test_anon_004_frase_comum_com_logradouro_nao_vira_endereco(texto):
+    assert anonymize_markdown(texto).content == texto
+
+
+# --- Ponta a ponta: petição fictícia completa --------------------------------
+
+
+def test_peticao_ficticia_tarjada_sem_vazamento_e_sem_apagar_conteudo_juridico(tmp_path):
+    """SEC-001, SEC-007, ANON-001, ANON-004, OBS-4 num documento inteiro."""
+    from tests.fixtures.peticao_ficticia import GABARITO, PRESERVAR, build
+
+    result = redact_pdf(build(tmp_path / "peticao.pdf"), tmp_path / "tarjado.pdf")
+
+    final = " ".join(_text(result.pdf_path).split()).casefold()
+    for dado in GABARITO:
+        # O valor inteiro e cada trecho numérico isolado (ex.: "123.456" da OAB).
+        for parte in [dado, *re.findall(r"\d[\d./-]{3,}\d", dado)]:
+            assert parte.casefold() not in final, parte
+    for trecho in PRESERVAR:
+        assert trecho.casefold() in final, trecho
+    with fitz.open(result.pdf_path) as doc:
+        assert not doc.metadata["author"] and not doc.metadata["title"]
+
+
+@pytest.mark.parametrize("titulo", [
+    "EXCELENTÍSSIMO SENHOR DOUTOR JUIZ DE DIREITO",
+    "V. DEMONSTRATIVO DO DÉBITO",
+    "AÇÃO DE COBRANÇA C/C INDENIZAÇÃO POR DANOS MORAIS",
+    "RECLAMAÇÃO TRABALHISTA COM PEDIDO DE TUTELA DE URGÊNCIA",
+    "CONTRATO DE PRESTAÇÃO DE SERVIÇOS",
+    "PROCURAÇÃO AD JUDICIA ET EXTRA",
+])
+def test_obs_7_titulos_juridicos_em_maiusculas_nao_viram_pessoa(titulo):
+    assert anonymize_markdown(titulo).content == titulo
+
+
+@pytest.mark.parametrize("texto, nome", [
+    ("MARIANA SOUZA FERREIRA, brasileira, casada", "MARIANA SOUZA FERREIRA"),
+    ("assinado por MARIA DAS DORES SANTOS em 10/03/2024", "MARIA DAS DORES SANTOS"),
+])
+def test_obs_7_nomes_em_maiusculas_continuam_anonimizados(texto, nome):
+    assert nome not in anonymize_markdown(texto).content

@@ -35,6 +35,16 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Etapa 2 — anonimização e validação
+
+- OAB detectada em todas as formas comuns ("OAB/SP 123.456", "sob o nº", "123.456/SP"); placa, PIS/NIT/PASEP e CNH quando há rótulo (ANON-001)
+- Endereços com número de milhar, "s/n", "km", "R.", nomes com número ou abreviação passam a ser anonimizados por inteiro (ANON-004)
+- Falsos positivos de pessoa após rótulo processual eliminados ("O autor pede tutela") (OBS-4)
+- Títulos jurídicos em maiúsculas não viram mais PESSOA ("AÇÃO DE COBRANÇA", "EXCELENTÍSSIMO SENHOR...") (OBS-7)
+- `_validation.json` não grava mais o dado pessoal em claro (OBS-1); a validação verifica todas as linhas e reconhece OAB (OBS-3)
+- Download do Markdown sem charset não quebra mais e preserva os acentos (OBS-5)
+- Teste de ponta a ponta com petição fictícia completa
+
 ### Organização
 
 - Registro de bugs em `docs/BUGS.md` e testes de não regressão em `tests/regression/`

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from src.document_pipeline.anonymize import ADDRESS_PATTERN
 from src.document_pipeline.utils import logger
 
 
@@ -69,17 +70,14 @@ class MarkdownValidator:
         "cnpj": r"\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}",
         "rg": r"(?<!\d)\d{1,2}\.?\d{3}\.?\d{3}-?[\dXx](?!\d)",
         "email": r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}",
+        "oab": r"\bOAB\s*[/\-]?\s*[A-Z]{2}\b[ \t,:]*(?:n[º°o.]*)?[ \t]*(?:\d{1,3}(?:\.\d{3})+|\d{3,6})",
         "phone": r"\(\d{2}\)\s*\d{4,5}-?\d{4}",
         "cep": r"\d{5}-?\d{3}",
         "conta": r"(?<!\d)\d{5,9}-\d{1,2}(?!\d)(?!\.\d)",
-        "endereco": (
-            r"(?:Rua|Av\.|Avenida|Travessa|Alameda|Rodovia|Praça|Estrada)\s+"
-            r"[A-ZÀ-Ú][A-Za-zÀ-úº\-']*(?:\s+[A-Za-zÀ-ú][A-Za-zÀ-úº\-']*)*"
-            r"\s*(?:,\s*)?(?:nº?|n\.?)?\s*\d{1,5}(?:[/-]\s*\d{1,4})?"
-        ),
+        "endereco": ADDRESS_PATTERN.pattern,
     }
 
-    PLACEHOLDER_PATTERN = r"\[(?:PESSOA|CPF|CNPJ|RG|EMAIL|TELEFONE|CEP|ENDERECO|CONTA|OAB|DATA|VALOR|SERVICO|SIGLA|NOME)_\d{3}\]"
+    PLACEHOLDER_PATTERN = r"\[[A-Z]+_\d{3}\]"
 
     def __init__(self) -> None:
         """Inicializa o validador."""
@@ -250,7 +248,12 @@ class MarkdownValidator:
                 )
 
     def detect_sensitive_data(self, text: str) -> list[str]:
-        """Detecta dados sensíveis remanescentes."""
+        """Detecta dados sensíveis remanescentes.
+
+        Retorna só o tipo e a linha: o relatório é gravado em disco e não pode
+        conter o dado em claro (OBS-1). Toda linha é verificada, inclusive as que
+        começam com placeholder (OBS-3).
+        """
         logger.debug("Detectando dados sensíveis")
 
         found = []
@@ -258,14 +261,11 @@ class MarkdownValidator:
 
         for i, line in enumerate(lines, 1):
             stripped = line.strip()
-            if re.match(r"\[.+\]", stripped):
-                continue
-
             for data_type, pattern in self.SENSITIVE_PATTERNS.items():
                 matches = re.findall(pattern, stripped)
                 for match in matches:
                     if not re.match(self.PLACEHOLDER_PATTERN, match):
-                        found.append(f"{data_type}: {match} (linha {i})")
+                        found.append(f"{data_type} (linha {i})")
 
         self._stats["sensitive_data_found"] = len(found)
         return found

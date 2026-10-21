@@ -25,6 +25,49 @@ from typing import Optional
 from src.document_pipeline.utils import logger
 
 
+# Endereço: só o tipo de logradouro ignora maiúsculas; o nome precisa começar com
+# maiúscula, senão frases como "a rua principal tem 2 faixas" virariam endereço.
+_CONNECTOR = r"(?i:de|da|do|dos|das|e)"
+_CAPITALIZED = r"[A-ZÀ-Ú][A-Za-zÀ-Úà-úº'\-]*\.?"
+_STREET_TYPE = (r"(?i:Rua|R\.|Avenida|Av\.|Travessa|Tv\.|Alameda|Al\.|Rodovia|Rod\.|"
+                r"Praça|Pça\.|Estrada|Estr\.|Largo|Viela)")
+_STREET_NAME = (rf"(?:\d{{1,2}}\s+{_CONNECTOR}\s+|{_CONNECTOR}\s+)?{_CAPITALIZED}"
+                rf"(?:\s+(?:{_CAPITALIZED}|{_CONNECTOR})){{0,7}}")
+_STREET_NUMBER = (r"(?:(?i:n[º°o]?\.?)\s*)?(?:\d{1,3}(?:\.\d{3})+|\d{1,5}(?:\s*[/-]\s*\d{1,4})?|"
+                  r"(?i:s/n)|(?i:km)\s*\d+(?:[.,]\d+)?)")
+_COMPLEMENT = (r"(?:\s*[,\-–]\s*(?i:apto?\.?|apartamento|casa|bloco|bl\.|conjunto|cj\.|sala|lote|"
+               r"quadra|qd\.|andar|loja|fundos)\s*\.?\s*(?:(?i:n[º°o]?\.?)\s*)?[\w\-]*)")
+_DISTRICT = (rf"(?:\s*,\s*(?:(?i:bairro)\s+)?[A-ZÀ-Ú][A-Za-zÀ-Úà-ú]+"
+             rf"(?:\s+(?:[A-ZÀ-Ú][A-Za-zÀ-Úà-ú]+|{_CONNECTOR}))*)")
+ADDRESS_PATTERN = re.compile(
+    rf"\b{_STREET_TYPE}\s+{_STREET_NAME}\s*,?\s*{_STREET_NUMBER}{_COMPLEMENT}*{_DISTRICT}?"
+)
+
+
+# Termos de títulos e cabeçalhos jurídicos. Uma sequência em maiúsculas que
+# contenha qualquer um deles não é nome de pessoa (OBS-7).
+LEGAL_CAPS_TERMS = frozenset("""
+    EXCELENTÍSSIMO EXCELENTÍSSIMA EXMO EXMA ILUSTRÍSSIMO ILMO SENHOR SENHORA DOUTOR DOUTORA
+    JUIZ JUÍZA JUÍZO DESEMBARGADOR DESEMBARGADORA MINISTRO MINISTRA RELATOR RELATORA
+    TRIBUNAL JUSTIÇA COMARCA FORO VARA CÂMARA TURMA SEÇÃO REGIONAL ESTADO FEDERAL
+    TRABALHO TRABALHISTA PODER JUDICIÁRIO MINISTÉRIO PÚBLICO DEFENSORIA PROCURADORIA
+    CÍVEL CÍVEIS CRIMINAL FAMÍLIA SUCESSÕES FAZENDA ÓRFÃOS EXECUÇÕES
+    AÇÃO AÇÕES COBRANÇA INDENIZAÇÃO DANOS MORAIS MATERIAIS REPARAÇÃO RESCISÃO
+    EXECUÇÃO TÍTULO EXTRAJUDICIAL MONITÓRIA DESPEJO ALIMENTOS DIVÓRCIO INVENTÁRIO
+    USUCAPIÃO RECLAMAÇÃO MANDADO SEGURANÇA HABEAS CORPUS DATA
+    PETIÇÃO INICIAL CONTESTAÇÃO RÉPLICA RECURSO APELAÇÃO AGRAVO EMBARGOS
+    SENTENÇA ACÓRDÃO DECISÃO DESPACHO CERTIDÃO INTIMAÇÃO CITAÇÃO NOTIFICAÇÃO
+    PROCURAÇÃO SUBSTABELECIMENTO CONTRATO ADITIVO DISTRATO ESCRITURA MATRÍCULA
+    PRESTAÇÃO SERVIÇOS COMPRA VENDA LOCAÇÃO FORNECIMENTO
+    FATOS DIREITO DIREITOS PEDIDO PEDIDOS PROVAS MÉRITO PRELIMINAR PRELIMINARES
+    TUTELA URGÊNCIA EVIDÊNCIA ANTECIPADA LIMINAR GRATUIDADE CAUSA VALOR CUSTAS
+    HONORÁRIOS DEMONSTRATIVO DÉBITO CÁLCULO PLANILHA PARTES QUALIFICAÇÃO
+    REQUERENTE REQUERIDO REQUERIDA AUTOR AUTORA RÉU RÉ RECLAMANTE RECLAMADA RECLAMADO
+    EXEQUENTE EXECUTADO EXECUTADA APELANTE APELADO APELADA AGRAVANTE AGRAVADO
+    JUDICIA EXTRA CLÁUSULA CLÁUSULAS ANEXO OBJETO
+""".split())
+
+
 class AnonymizationError(Exception):
     """Erro durante a anonimização."""
 
@@ -118,6 +161,51 @@ class Anonymizer:
                 return True
         return False
 
+    # Documentos identificados pelo rótulo. Rodam antes do CPF: a CNH tem 11
+    # dígitos e seria confundida com CPF. Sem rótulo, placa e CNH são ambíguas
+    # (ex.: "CPC-2015"), por isso só o número após o rótulo é substituído.
+    _NUMBER_LABEL = r"(?:\s*(?:n[º°o.]*|sob\s+o\s+n[º°o.]*|registro)\s*)?\s*[:\-]?\s*"
+    LABELED_DOCUMENTS = [
+        ("PLACA", re.compile(r"\bplaca" + _NUMBER_LABEL + r"(?P<value>[A-Z]{3}-?\d[A-Z0-9]\d{2})\b",
+                             re.IGNORECASE)),
+        ("PIS", re.compile(r"\b(?:PIS(?:/PASEP)?|PASEP|NIT)" + _NUMBER_LABEL
+                           + r"(?P<value>\d{3}\.?\d{5}\.?\d{2}-?\d)(?!\d)")),
+        ("CNH", re.compile(r"\bCNH" + _NUMBER_LABEL + r"(?P<value>\d{9,11})(?!\d)")),
+    ]
+    # OAB: sigla, seccional opcional e número com ou sem ponto de milhar, inclusive
+    # quando separados por "sob o nº" ou com a seccional depois ("123.456/SP").
+    OAB_PATTERN = re.compile(
+        r"\bOAB\s*[/\-]?\s*(?:[A-Z]{2}\b)?[ \t,:]*(?:sob\s+(?:o\s+)?)?(?:n[º°o.]*|número)?[ \t:]*"
+        r"(?P<value>\d{1,3}(?:\.\d{3})+|\d{3,6})(?:\s*[/\-]\s*[A-Z]{2}\b)?(?![\d.,]\d)"
+    )
+
+    def _anonymize_labeled_documents(self, text: str) -> str:
+        """Anonimiza OAB, placa, PIS/NIT/PASEP e CNH.
+
+        Na OAB, o trecho inteiro ("OAB/SP sob o nº 123.456") vira placeholder;
+        nos demais, só o número (o rótulo ajuda a leitura da IA).
+        """
+        def replace_whole(match: re.Match) -> str:
+            if self._is_in_protected_range(match.start()):
+                return match.group(0)
+            return self._create_placeholder("OAB", match.group(0))
+
+        text = self.OAB_PATTERN.sub(replace_whole, text)
+
+        for prefix, pattern in self.LABELED_DOCUMENTS:
+            def replace_value(match: re.Match, prefix: str = prefix) -> str:
+                if self._is_in_protected_range(match.start()):
+                    return match.group(0)
+                value = match.group("value")
+                start = match.start("value") - match.start()
+                placeholder = self._create_placeholder(prefix, value)
+                whole = match.group(0)
+                return whole[:start] + placeholder + whole[start + len(value):]
+
+            self._protected_ranges = self._find_protected_ranges(text)
+            text = pattern.sub(replace_value, text)
+        return text
+
     def _anonymize_cpf(self, text: str) -> str:
         """Anonimiza CPFs."""
         pattern = r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}"
@@ -208,23 +296,13 @@ class Anonymizer:
         return re.sub(pattern, replace, text)
 
     def _anonymize_address(self, text: str) -> str:
-        """Anonimiza endereços (padrões comuns)."""
-        patterns = [
-            r"(?:Rua|Av\.|Avenida|Travessa|Alameda|Rodovia|Praça|Estrada)\s+"
-            r"[A-ZÀ-Ú][A-Za-zÀ-úº\-']*(?:\s+[A-Za-zÀ-ú][A-Za-zÀ-úº\-']*)*"
-            r"\s*(?:,\s*)?(?:nº?|n\.?)?\s*\d{1,5}(?:[/-]\s*\d{1,4})?"
-            r"(?:\s*,\s*(?:Casa|Apto?|Bloco|Conjunto|Sala|Fundos|Lote)\s*\.?\s*\d+)?"
-            r"(?:\s*,\s*[A-ZÀ-Ú][A-Za-zà-ú]+(?:\s+[A-ZÀ-Ú][A-Za-zà-ú]+)*)?",
-        ]
-
-        combined = "|".join(f"({p})" for p in patterns)
-
+        """Anonimiza endereços: logradouro, número (ou s/n, km), complementos e bairro."""
         def replace(match: re.Match) -> str:
             if self._is_in_protected_range(match.start()):
                 return match.group(0)
             return self._create_placeholder("ENDERECO", match.group(0))
 
-        return re.sub(combined, replace, text, flags=re.IGNORECASE)
+        return ADDRESS_PATTERN.sub(replace, text)
 
     def _anonymize_names(self, text: str) -> str:
         """Anonimiza nomes de pessoas.
@@ -237,16 +315,18 @@ class Anonymizer:
         O mesmo nome recebe sempre o mesmo placeholder (canonicalização por
         nome em maiúsculas, ignorando títulos honoríficos).
         """
-        name_token = r"[A-ZÀ-Ú][A-Za-zà-ú]+"
-        connector = r"(?:de|da|do|dos|das|e|von|van)"
+        # Só rótulo e partículas ignoram maiúsculas: cada palavra do nome precisa
+        # começar com maiúscula, senão "O autor pede tutela" viraria nome (OBS-4).
+        name_token = r"[A-ZÀ-Ú][A-Za-zÀ-Úà-ú]+"
+        connector = r"(?i:de|da|do|dos|das|e|von|van)"
         name_group = rf"(?P<name>{name_token}(?:[ \t]+(?:{name_token}|{connector})){{1,}})"
 
         honorific = (
-            r"(?:Sr\.|Sra\.|Sr\(a\)\.|Dr\.|Dra\.|Dr\(a\)\.|"
+            r"(?i:Sr\.|Sra\.|Sr\(a\)\.|Dr\.|Dra\.|Dr\(a\)\.|"
             r"Exmo\(a\)\.?[ \t]+Sr\(a\)\.?|Ilmo\(a\)\.?[ \t]+Sr\(a\)\.?)"
         )
         labels = (
-            r"(?:Requerente|Requerido|Autor|Réu|Ré|Exequente|Executado|"
+            r"(?i:Requerente|Requerido|Autor|Réu|Ré|Exequente|Executado|"
             r"Agravante|Agravado|Recorrente|Recorrido|Interessado|Testemunha|pai|mãe)"
         )
         all_caps = r"(?P<name>[A-ZÀ-Ú]{2,}(?:[ \t]+[A-ZÀ-Ú]{2,}){2,})"
@@ -265,12 +345,14 @@ class Anonymizer:
             placeholder = self._create_placeholder("PESSOA", canonical)
             return match.group(0).replace(name, placeholder, 1)
 
+        def replace_caps(match: re.Match) -> str:
+            if LEGAL_CAPS_TERMS.intersection(match.group("name").split()):
+                return match.group(0)  # título ou cabeçalho jurídico
+            return replace(match)
+
         for pattern in patterns:
             self._protected_ranges = self._find_protected_ranges(text)
-            if pattern == all_caps:
-                text = re.sub(pattern, replace, text)
-            else:
-                text = re.sub(pattern, replace, text, flags=re.IGNORECASE)
+            text = re.sub(pattern, replace_caps if pattern == all_caps else replace, text)
 
         return text
 
@@ -292,6 +374,11 @@ class Anonymizer:
 
         result = text
         stats = {}
+
+        self._protected_ranges = self._find_protected_ranges(result)
+        result = self._anonymize_labeled_documents(result)
+        for prefix in ("OAB", "PLACA", "PIS", "CNH"):
+            stats[prefix.lower()] = self._counters.get(prefix, 0)
 
         self._protected_ranges = self._find_protected_ranges(result)
         result = self._anonymize_cpf(result)
