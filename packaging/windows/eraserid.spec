@@ -33,6 +33,7 @@ a = Analysis(
         'yaml',
         'fitz',
         'markitdown',
+        'mammoth',
         'bs4',
     ],
     hookspath=[],

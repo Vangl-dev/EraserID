@@ -35,6 +35,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Correções de formatos
+
+- DOCX volta a funcionar: dependência `markitdown[docx]` (BUG-012); tabelas de DOCX sem cabeçalho marcado não saem mais quebradas (MD-2)
+- ODT, DOC e DOTX dão mensagem clara ("salve como PDF ou DOCX") em vez de erro técnico; ODT deixa de ser anunciado como suportado (BUG-013)
+
 ### Etapa 4 — Markdown e opções da interface
 
 - Limpeza do Markdown devolvido: blocos ```txt em parágrafos, placeholders repetidos, numeração de página e cabeçalhos/rodapés repetidos (mantidos na primeira página) (MD-1)

@@ -110,3 +110,16 @@ def test_normalize_markdown_aplica_as_limpezas():
     assert "```" not in result
     assert "Requerente: [PESSOA_001]." in result
     assert "Página 2 de 3" not in result
+
+
+def test_tabela_com_cabecalho_vazio_usa_a_primeira_linha_como_cabecalho():
+    """MD-2: o MarkItDown gera "|  |" + separador quando o DOCX não marca cabeçalho."""
+    markdown = "|  |\n| --- | --- | --- |\n| Parcela | Devedor | CPF |\n| 01/06 | [PESSOA_003] | [CPF_002] |"
+
+    result = normalize_markdown(markdown)
+
+    assert result.splitlines()[:3] == [
+        "| Parcela | Devedor | CPF |",
+        "| --- | --- | --- |",
+        "| 01/06 | [PESSOA_003] | [CPF_002] |",
+    ]

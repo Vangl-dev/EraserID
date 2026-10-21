@@ -2,12 +2,14 @@ beautifulsoup4==4.15.0
 certifi==2026.5.20
 charset-normalizer==3.4.7
 click==8.4.1
+cobble==0.1.4
 defusedxml==0.7.1
 flatbuffers==25.12.19
 idna==3.18
 magika==0.6.3
+mammoth==1.11.0
 markdownify==1.2.2
-markitdown==0.1.6
+markitdown[docx]==0.1.6  # [docx]: sem ele, todo DOCX falha (BUG-012)
 numpy==2.4.6
 onnxruntime==1.26.0
 packaging==26.2

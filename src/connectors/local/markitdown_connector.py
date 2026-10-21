@@ -58,7 +58,8 @@ class MarkItDownConnector:
         )
 
     def can_process(self, file_path: Path) -> bool:
-        return file_path.suffix.lower() in {".docx", ".odt", ".txt", ".html", ".htm"}
+        # ODT não entra: o MarkItDown não tem conversor para ele (BUG-013).
+        return file_path.suffix.lower() in {".docx", ".txt", ".html", ".htm"}
 
     def disconnect(self) -> None:
         pass

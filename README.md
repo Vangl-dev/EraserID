@@ -8,7 +8,7 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 
 A interface usa a pipeline oficial `tarja local → MinerU → normalização → anonimização → validação → exportação`. Configure a API criando `.env` a partir de `.env.example`; nunca inclua a chave no código ou no Git. Sem `MINERU_API_KEY`, o aplicativo utiliza a Agent API, sujeita a limites por IP.
 
-**Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. Somente PDFs digitais são enviados; PDFs digitalizados são recusados e DOCX/ODT/TXT/HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
+**Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. Somente PDFs digitais são enviados; PDFs digitalizados são recusados e DOCX/TXT/HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
 
 Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são agrupados em faixas de progresso, mas preservam um marcador `<!-- PAGE:N -->` por página. Por padrão, os arquivos `documento.md` e `documento_anon.md` são salvos ao lado do documento de origem; a pasta de saída pode ser escolhida na interface.
 
@@ -17,7 +17,7 @@ Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são ag
 - Conversão de PDF para Markdown pelo MinerU, com OCR em português
 - Tarja local dos dados pessoais antes do envio (o MinerU só recebe o PDF tarjado)
 - Segunda anonimização, sobre o Markdown devolvido, e validação final
-- Conversão local de DOCX, ODT, TXT e HTML, sem envio externo
+- Conversão local de DOCX, TXT e HTML, sem envio externo
 - Processamento individual ou em lote, com Drag & Drop
 - Integração com o Dolphin (KDE) e linha de comando
 - Interface desktop com tema nativo Qt/KDE
@@ -28,7 +28,8 @@ Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são ag
 |---------|-----------|
 | PDF digital | MinerU, após tarja local |
 | PDF digitalizado (imagem) | Recusado (ainda não pode ser tarjado) |
-| DOCX, ODT, TXT, HTML | Local, sem envio |
+| DOCX, TXT, HTML | Local, sem envio (os dados são anonimizados no Markdown) |
+| ODT, DOC, DOTX | Não suportados ainda: salve como PDF ou DOCX |
 
 ## Saídas geradas
 

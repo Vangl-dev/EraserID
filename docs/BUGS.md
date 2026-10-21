@@ -56,6 +56,9 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 | **BUG-011** | A janela procurava `{stem}.yaml`, mas o exportador grava `{stem}_mapa.yml`: o YAML nunca apareceria. | `tests/regression/…::test_bug_011_*` |
 | **SEC-010** | O modo "Gerar Markdown" (CLI e Dolphin) chamava o MinerU direto e recusava DOCX. Agora usa o pipeline oficial: PDF é tarjado, os demais formatos ficam locais. | `tests/regression/…::test_sec_010_*`, `tests/unit/test_cli.py` |
 | **MD-1** | Artefatos do MinerU no Markdown: blocos ` ```txt ` em parágrafos, placeholders repetidos, numeração de página e cabeçalhos/rodapés repetidos. Tabelas que continuam nas páginas seguintes não perdem linhas. | `tests/unit/test_normalize.py` |
+| **BUG-012** | Todo DOCX falhava: o MarkItDown estava instalado sem o complemento `[docx]`. Ficou visível quando a etapa 1 passou o DOCX do MinerU para o caminho local. | `tests/regression/…::test_bug_012_*` |
+| **BUG-013** | ODT era anunciado como suportado, mas o MarkItDown não lê ODT; DOC e DOTX terminavam em "Nenhum connector para capabilities". Agora a mensagem diz para salvar como PDF ou DOCX. | `tests/regression/…::test_bug_013_*`, `test_connectors.py::test_does_not_claim_odt` |
+| **MD-2** | Tabela de DOCX sem cabeçalho marcado saía quebrada (`\|  \|` + separador de 3 colunas). Agora a primeira linha vira o cabeçalho. | `tests/unit/test_normalize.py::test_tabela_com_cabecalho_vazio_*`, `::test_bug_012_*` |
 | **PONTA A PONTA** | Petição fictícia completa (duas colunas, tabela, metadados): nenhum dado plantado sobra e o conteúdo jurídico é preservado. | `tests/regression/…::test_peticao_ficticia_*` (gerador em `tests/fixtures/peticao_ficticia.py`) |
 | **BUG-006** | "Sucesso" falso com Markdown vazio ou curto (caminho local). | `tests/unit/test_document_validator.py::test_empty_document`, `::test_short_content` |
 

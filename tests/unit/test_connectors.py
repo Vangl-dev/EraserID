@@ -46,8 +46,9 @@ class TestMarkItDownConnector:
     def test_can_process_docx(self, connector):
         assert connector.can_process(Path("test.docx")) is True
 
-    def test_can_process_odt(self, connector):
-        assert connector.can_process(Path("test.odt")) is True
+    def test_does_not_claim_odt(self, connector):
+        # O MarkItDown não tem conversor de ODT (BUG-013).
+        assert connector.can_process(Path("test.odt")) is False
 
     def test_can_process_txt(self, connector):
         assert connector.can_process(Path("test.txt")) is True

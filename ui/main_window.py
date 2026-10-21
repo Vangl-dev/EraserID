@@ -619,7 +619,7 @@ class MainWindow(QWidget):
             self._worker = None
 
     def _translate_error(self, msg):
-        if msg.startswith("Proteção de dados:"):
+        if msg.startswith(("Proteção de dados:", "Formato não suportado:")):
             # Bloqueio da tarja: a mensagem já é explicativa e não contém dados pessoais.
             return msg
         mappings = {

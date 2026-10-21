@@ -50,6 +50,33 @@ def collapse_repeated_placeholders(markdown: str) -> str:
     return REPEATED_PLACEHOLDER_PATTERN.sub(r"\1", markdown)
 
 
+EMPTY_TABLE_ROW = re.compile(r"^\|(?:\s*\|)+\s*$")
+TABLE_SEPARATOR = re.compile(r"^\|(?:\s*:?-{3,}:?\s*\|)+\s*$")
+
+
+def fix_empty_table_headers(markdown: str) -> str:
+    """Usa a primeira linha da tabela como cabeçalho quando ele vem vazio (MD-2).
+
+    O MarkItDown gera "|  |" + separador para tabelas de DOCX sem cabeçalho
+    marcado, o que deixa a tabela quebrada.
+    """
+    lines = markdown.split("\n")
+    result = []
+    i = 0
+    while i < len(lines):
+        if (i + 2 < len(lines) and EMPTY_TABLE_ROW.match(lines[i].strip())
+                and TABLE_SEPARATOR.match(lines[i + 1].strip())
+                and lines[i + 2].strip().startswith("|")):
+            header = lines[i + 2].strip()
+            columns = header.strip("|").count("|") + 1
+            result += [header, "| " + " | ".join(["---"] * columns) + " |"]
+            i += 3
+            continue
+        result.append(lines[i])
+        i += 1
+    return "\n".join(result)
+
+
 def _line_signature(line: str) -> str:
     """Forma comparável: palavras com dígito e placeholders viram "#"."""
     text = re.sub(r"\[[A-Z]+_\d+\]", "#", line.strip().lower())
@@ -413,6 +440,7 @@ def normalize_markdown(markdown: str) -> str:
         result = unwrap_prose_code_blocks(result)
         result = collapse_repeated_placeholders(result)
         result = remove_repeated_page_lines(result)
+        result = fix_empty_table_headers(result)
         result = normalize_headings(result)
         result = normalize_lists(result)
         result = normalize_code_blocks(result)

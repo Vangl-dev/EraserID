@@ -190,10 +190,18 @@ class PipelineEngine:
                 )
                 return result
 
-        connector = self._resolver.resolve(
-            required_capabilities={Capability.MARKDOWN},
-            file_path=file_path,
-        )
+        from src.resolver.capability_resolver import NoConnectorFound
+
+        try:
+            connector = self._resolver.resolve(
+                required_capabilities={Capability.MARKDOWN},
+                file_path=file_path,
+            )
+        except NoConnectorFound as exc:
+            raise ValueError(
+                f"Formato não suportado: {file_path.suffix.lower() or '(sem extensão)'}. "
+                "Salve o documento como PDF ou DOCX e tente de novo."
+            ) from exc
 
         connector.connect()
         try:

@@ -258,7 +258,7 @@ def test_registro_lista_todos_os_ids_testados_aqui():
     """Todo ID usado nesta suíte precisa existir em docs/BUGS.md."""
     registry = (Path(__file__).parents[2] / "docs" / "BUGS.md").read_text(encoding="utf-8")
     for bug_id in ("SEC-003", "SEC-004", "SEC-007", "ANON-001", "ANON-003",
-                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1", "OBS-2", "BUG-011", "SEC-010", "MD-1"):
+                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1", "OBS-2", "BUG-011", "SEC-010", "MD-1", "BUG-012", "MD-2", "BUG-013"):
         assert f"**{bug_id}**" in registry, bug_id
 
 
@@ -443,3 +443,43 @@ def test_sec_010_formato_que_nao_e_pdf_nao_chama_o_mineru(tmp_path, monkeypatch)
 
     anon = (tmp_path / "peticao_anon.md").read_text(encoding="utf-8")
     assert CPF not in anon and "Mariana" not in anon
+
+
+def test_bug_012_docx_e_convertido_localmente_e_anonimizado(tmp_path, monkeypatch):
+    """O complemento [docx] do MarkItDown faltava: todo DOCX falhava ao converter."""
+    docx = pytest.importorskip("docx")  # python-docx, só para montar o arquivo de teste
+    from src.bootstrap import create_services
+
+    monkeypatch.setattr(MinerUClient, "convert", MagicMock(side_effect=AssertionError("enviou")))
+    document = docx.Document()
+    document.add_paragraph(f"Requerente: MARIANA SOUZA FERREIRA, brasileira, CPF {CPF}.")
+    table = document.add_table(rows=2, cols=2)
+    for (row, col), value in {(0, 0): "Devedor", (0, 1): "CPF",
+                              (1, 0): "ROBERTO ALVES CAMARGO", (1, 1): "987.654.321-00"}.items():
+        table.cell(row, col).text = value
+    source = tmp_path / "peticao.docx"
+    document.save(source)
+
+    create_services().process_file(source, "anonymization", {
+        "conversion_engine": "mineru", "output_path": tmp_path,
+        "exports": {"markdown": True, "anonymized": True},
+    })
+
+    anon = (tmp_path / "peticao_anon.md").read_text(encoding="utf-8")
+    for dado in (CPF, "987.654.321-00", "MARIANA", "CAMARGO"):
+        assert dado not in anon
+    assert "| Devedor | CPF |" in anon  # tabela com cabeçalho de verdade (MD-2)
+
+
+@pytest.mark.parametrize("nome", ["antigo.doc", "modelo.dotx", "peticao.odt"])
+def test_bug_013_formato_sem_conversor_da_mensagem_clara(tmp_path, nome):
+    from src.bootstrap import create_services
+
+    source = tmp_path / nome
+    source.write_bytes(b"conteudo")
+
+    with pytest.raises(ValueError, match=r"^Formato não suportado: \.\w+\. Salve o documento como PDF ou DOCX"):
+        create_services().process_file(source, "anonymization", {
+            "conversion_engine": "mineru", "output_path": tmp_path,
+            "exports": {"markdown": True, "anonymized": True},
+        })
