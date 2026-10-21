@@ -471,7 +471,7 @@ def test_bug_012_docx_e_convertido_localmente_e_anonimizado(tmp_path, monkeypatc
     assert "| Devedor | CPF |" in anon  # tabela com cabeçalho de verdade (MD-2)
 
 
-@pytest.mark.parametrize("nome", ["antigo.doc", "modelo.dotx", "peticao.odt"])
+@pytest.mark.parametrize("nome", ["planilha.numbers", "documento.wpd", "arquivo.xyz"])
 def test_bug_013_formato_sem_conversor_da_mensagem_clara(tmp_path, nome):
     from src.bootstrap import create_services
 

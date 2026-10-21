@@ -38,7 +38,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ### Correções de formatos
 
 - DOCX volta a funcionar: dependência `markitdown[docx]` (BUG-012); tabelas de DOCX sem cabeçalho marcado não saem mais quebradas (MD-2)
-- ODT, DOC e DOTX dão mensagem clara ("salve como PDF ou DOCX") em vez de erro técnico; ODT deixa de ser anunciado como suportado (BUG-013)
+- ODT, OTT, DOC, DOT, DOTX, DOCM e RTF convertidos localmente pelo LibreOffice em segundo plano: cópia DOCX temporária e perfil temporário, apagados no fim (BUG-013)
+- Formato sem conversor, ou LibreOffice ausente, dá mensagem clara ("salve como PDF ou DOCX") em vez de erro técnico
 
 ### Etapa 4 — Markdown e opções da interface
 

@@ -89,7 +89,7 @@ class DropArea(QFrame):
         from PySide6.QtWidgets import QFileDialog
         files, _ = QFileDialog.getOpenFileNames(
             self, "Selecionar documentos", "",
-            "Documentos (*.pdf *.docx *.odt *.txt *.html *.htm);;Todos os arquivos (*)"
+            "Documentos (*.pdf *.docx *.odt *.doc *.dotx *.rtf *.txt *.html *.htm);;Todos os arquivos (*)"
         )
         if files:
             self.arquivos_soltos.emit(files)

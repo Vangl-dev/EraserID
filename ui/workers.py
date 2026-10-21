@@ -94,7 +94,8 @@ class WorkerPasta(QThread):
     def run(self):
         try:
             pasta = Path(self._pasta)
-            extensoes = {".pdf", ".docx", ".odt", ".txt", ".html", ".htm"}
+            extensoes = {".pdf", ".docx", ".odt", ".ott", ".doc", ".dot", ".dotx", ".docm", ".rtf",
+                         ".txt", ".html", ".htm"}
             arquivos = sorted(
                 f
                 for f in pasta.rglob("*")

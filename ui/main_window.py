@@ -387,7 +387,7 @@ class MainWindow(QWidget):
             return
         files, _ = QFileDialog.getOpenFileNames(
             self, "Selecionar documentos", "",
-            "Documentos (*.pdf *.docx *.odt *.txt *.html *.htm);;Todos (*)"
+            "Documentos (*.pdf *.docx *.odt *.doc *.dotx *.rtf *.txt *.html *.htm);;Todos (*)"
         )
         if files:
             self._select_single_file(Path(files[0]))
@@ -619,7 +619,7 @@ class MainWindow(QWidget):
             self._worker = None
 
     def _translate_error(self, msg):
-        if msg.startswith(("Proteção de dados:", "Formato não suportado:")):
+        if msg.startswith(("Proteção de dados:", "Formato não suportado:", "Falha na conversão local:")):
             # Bloqueio da tarja: a mensagem já é explicativa e não contém dados pessoais.
             return msg
         mappings = {

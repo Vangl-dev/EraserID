@@ -34,7 +34,9 @@ PDF → redact.py (tarja local + conferência) → MinerU → normalize.py
 | `ui/main_window.py`, `ui/progress_window.py`, `cli.py` | Entradas: janela, menu do Dolphin, linha de comando |
 
 Formatos que não são PDF caem no caminho local (`src/connectors/local`, via
-`CapabilityResolver`), sem envio externo.
+`CapabilityResolver`), sem envio externo: DOCX/TXT/HTML pelo MarkItDown;
+ODT/DOC/DOTX/RTF pelo LibreOffice em segundo plano (cópia DOCX temporária, perfil
+temporário, nada fica gravado), depois MarkItDown.
 
 ## Testes e não regressão
 

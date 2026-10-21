@@ -5,6 +5,7 @@ Evita importar PySide6 no contexto CLI.
 
 from src.connectors.local.pymupdf_connector import PyMuPDFConnector
 from src.connectors.local.markitdown_connector import MarkItDownConnector
+from src.connectors.local.libreoffice_connector import LibreOfficeConnector
 from src.connectors.local.regex_connector import RegexConnector, SpacyConnector
 from src.connectors.local.legal_context_recognizer import LegalContextRecognizer
 from src.exporters.markdown_exporter import MarkdownExporter, AnonymizedMarkdownExporter
@@ -29,6 +30,7 @@ def create_services() -> ProcessingService:
 
     connector_registry.register("pymupdf", PyMuPDFConnector())
     connector_registry.register("markitdown", MarkItDownConnector())
+    connector_registry.register("libreoffice", LibreOfficeConnector())
     connector_registry.register("regex", RegexConnector())
     connector_registry.register("spacy", SpacyConnector())
     connector_registry.register("legal_context", LegalContextRecognizer())
