@@ -15,7 +15,7 @@ GABARITO = [
     "mariana.ferreira@exemplo.com.br", "roberto.camargo@exemplo.com.br",
     "(11) 98765-4321", "(11) 3456-7890",
     "Rua das Acácias, 245", "Avenida Brigadeiro Faria, 1500",
-    "04567-120", "01452-000", "45678-9", "OAB/SP 123.456",
+    "04567-120", "01452-000", "45678-9", "OAB/SP 123.456", "Camargo Distribuidora",
 ]
 
 # Conteúdo jurídico que a tarja não pode apagar.
@@ -51,7 +51,7 @@ CEP 04567-120, e-mail mariana.ferreira@exemplo.com.br, telefone
 (11) 98765-4321.</p>
 <p>Requerido: ROBERTO ALVES CAMARGO, brasileiro, divorciado, comerciante,
 inscrito no CPF sob o nº 987.654.321-00, sócio-administrador da empresa
-Distribuidora Paulista Ltda., CNPJ 12.345.678/0001-95, com sede na
+Camargo Distribuidora Ltda., CNPJ 12.345.678/0001-95, com sede na
 Avenida Brigadeiro Faria, 1500, Bela Vista, São Paulo/SP, CEP 01452-000,
 e-mail roberto.camargo@exemplo.com.br, telefone (11) 3456-7890.</p>
 <h2>II. DOS FATOS</h2>

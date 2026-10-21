@@ -27,6 +27,7 @@ PDF → redact.py (tarja local + conferência) → MinerU → normalize.py
 | `src/document_pipeline/redact.py` | Tarja o PDF, limpa metadados e confere; bloqueia o envio se sobrar dado |
 | `src/engines/mineru_engine.py` | `MinerUEngine` tarja e chama o `MinerUClient` (HTTP); único ponto de envio |
 | `src/document_pipeline/anonymize.py` | Detecção por regras; `mapping` original → placeholder; `restore_placeholders` |
+| `src/document_pipeline/first_names.py` | Prenomes e contextos que não são pessoa (lei, rua, instituição) |
 | `src/document_pipeline/normalize.py`, `validate.py` | Normalização do Markdown e validação final |
 | `src/services/pipeline_engine.py` | `_run_official_pipeline` orquestra as etapas |
 | `ui/main_window.py`, `ui/progress_window.py`, `cli.py` | Entradas: janela, menu do Dolphin, linha de comando |

@@ -23,10 +23,9 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 
 | ID | Problema | Teste (xfail) | Etapa |
 |----|----------|---------------|-------|
-| **ANON-003** | Nome de duas palavras sem rótulo (`MARIA SILVA, brasileira…`) não é anonimizado: a regra de maiúsculas exige 3 palavras (`anonymize.py`, padrão `all_caps`). | `test_anon_003_*` | 3 |
-| **ANON-007** | Nome de empresa que contém nome de pessoa (`Camargo Distribuidora Ltda.`) não é tarjado. | nenhum | 3 |
 | **OBS-2** | As caixas "YAML" e "Diagnósticos" da interface são ignoradas pelo pipeline oficial (mesma classe de defeito do BUG-001). | nenhum | 4 |
 | **SEC-010** | Modo "Gerar Markdown" (CLI e janela do Dolphin) recusa DOCX, enquanto o modo anonimizar converte DOCX localmente. Comportamento inconsistente. | nenhum | 4 |
+| **ANON-008** | Limites da detecção de nomes por regras: forma curta que aparece **antes** do nome completo recebe placeholder próprio; o sobrenome usado após tratamento ("Sra. Silva") é tarjado em todo o documento, juntando pessoas diferentes com o mesmo sobrenome; nome raro fora da lista de prenomes e sem rótulo ou qualificação escapa. A lista de prenomes é inicial e deve ser ampliada com os dados do IBGE. | nenhum | 5 (revisão) |
 | **SEC-011** | Imagens pequenas (assinatura, carimbo, foto) e texto desenhado como vetor não são tarjados. | nenhum | 5 |
 
 ## Corrigidos
@@ -51,6 +50,9 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 | **OBS-4** | Falso positivo de PESSOA: os rótulos usavam `IGNORECASE` no padrão inteiro ("O autor [PESSOA_001]"). Agora só rótulo e partículas ignoram maiúsculas. | `tests/regression/…::test_obs_4_*` (falsos positivos e nomes que precisam continuar detectados) |
 | **OBS-5** | Download do Markdown (Agent API) quebrava sem charset (`bytes` no `join`) e, com `text/*` sem charset, estragava os acentos (ISO-8859-1). Agora lê bytes e decodifica UTF-8. | `tests/regression/…::test_obs_5_*`; `test_hardening.py::TestP6StreamingDownload` passou a simular bytes |
 | **ANON-002** | Número de processo: a v1 anonimizava, o oficial preserva. Decidido manter (DECISION-016): não é dado pessoal e processos são públicos por padrão. | `tests/regression/…::test_anon_002_*`, `::test_peticao_ficticia_*` |
+| **ANON-003** | Nome sem rótulo escapava ("MARIA SILVA, brasileira…"). Agora: qualificação das partes, prenome conhecido (`first_names.py`) e propagação para todas as ocorrências, inclusive "Prenome Sobrenome" e "Sra. Sobrenome". | `tests/regression/…::test_anon_003_*` (inclui controles: "Lei Maria da Penha", "São Paulo", "Fundação Getúlio Vargas") |
+| **ANON-007** | Empresa com nome de pessoa ("Camargo Distribuidora Ltda.") não era tarjada. Agora vira `[EMPRESA_n]` quando contém nome de pessoa; as demais ("Banco do Brasil S.A.") ficam. | `tests/regression/…::test_anon_007_*`, `::test_peticao_ficticia_*` |
+| **PERF-1** | A detecção por prenome olhava todo o texto anterior a cada nome: 300 páginas levavam ~36 s. Agora ~3 s. | `tests/regression/…::test_perf_1_*` |
 | **OBS-7** | Títulos jurídicos em maiúsculas viravam PESSOA ("EXCELENTÍSSIMO SENHOR DOUTOR JUIZ DE DIREITO", "AÇÃO DE COBRANÇA"), apagando o tipo da ação e os títulos das seções. Agora uma sequência com termo de `LEGAL_CAPS_TERMS` não é nome. | `tests/regression/…::test_obs_7_*` |
 | **PONTA A PONTA** | Petição fictícia completa (duas colunas, tabela, metadados): nenhum dado plantado sobra e o conteúdo jurídico é preservado. | `tests/regression/…::test_peticao_ficticia_*` (gerador em `tests/fixtures/peticao_ficticia.py`) |
 | **BUG-006** | "Sucesso" falso com Markdown vazio ou curto (caminho local). | `tests/unit/test_document_validator.py::test_empty_document`, `::test_short_content` |

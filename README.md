@@ -42,15 +42,22 @@ A detecção é feita por regras, no computador (`src/document_pipeline/anonymiz
 
 - CPF, CNPJ, RG, CEP, e-mail, telefone e conta bancária
 - Endereços (rua, avenida, travessa etc. seguidos de número)
+- OAB; placa, PIS/NIT/PASEP e CNH quando acompanhados do rótulo
 - Nomes após tratamento (Sr., Sra., Dr., Dra.) ou rótulo processual
   (Requerente, Requerido, Autor, Réu, Testemunha etc.)
-- Nomes em maiúsculas com três ou mais palavras
+- Nomes na qualificação das partes ("MARIA SILVA, brasileira, casada")
+- Nomes que começam com prenome frequente no Brasil (lista em `first_names.py`)
+- Nomes em maiúsculas com três ou mais palavras, exceto títulos jurídicos
+- Empresas que contêm o nome de uma pessoa do documento
+
+Cada nome é substituído em todas as ocorrências, inclusive formas curtas
+("Mariana Ferreira", "Sra. Ferreira").
 
 Leis, artigos, tribunais e números de processo são preservados. Cada dado vira
 um placeholder (`[CPF_001]`, `[PESSOA_002]`), e o mesmo dado recebe sempre o
 mesmo placeholder.
 
-Os limites conhecidos (OAB, nomes de duas palavras, falsos positivos) estão
+Os limites conhecidos estão
 em [docs/BUGS.md](docs/BUGS.md) e [docs/LIMITACOES.md](docs/LIMITACOES.md).
 
 ## Instalação

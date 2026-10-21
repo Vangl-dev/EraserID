@@ -14,7 +14,7 @@ import fitz
 import pytest
 import requests
 
-from src.document_pipeline.anonymize import anonymize_markdown
+from src.document_pipeline.anonymize import anonymize_markdown, restore_placeholders
 from src.document_pipeline.redact import redact_pdf
 from src.document_pipeline.validate import save_validation_report, validate_markdown
 from src.engines.mineru_engine import MinerUClient
@@ -119,10 +119,74 @@ def test_anon_001_valores_e_normas_nao_viram_documento(texto):
     assert anonymize_markdown(texto).content == texto
 
 
-@pytest.mark.xfail(strict=True, reason="ANON-003 aberto: nome de 2 palavras sem rótulo")
-def test_anon_003_nome_de_duas_palavras_na_qualificacao_e_anonimizado():
-    content = anonymize_markdown(f"MARIA SILVA, brasileira, casada, CPF {CPF}").content
-    assert "MARIA SILVA" not in content
+@pytest.mark.parametrize("texto, nome", [
+    (f"MARIA SILVA, brasileira, casada, CPF {CPF}", "MARIA SILVA"),
+    ("Ana Carolina Santos, brasileira, solteira, empresária", "Ana Carolina Santos"),
+    ("JOÃO PEREIRA, portador do RG 12.345.678-9", "JOÃO PEREIRA"),
+    ("Carlos Eduardo Lima, inscrito no CPF sob o nº", "Carlos Eduardo Lima"),
+    ("Beatriz Nogueira Prado, viúva, aposentada", "Beatriz Nogueira Prado"),
+])
+def test_anon_003_nome_na_qualificacao_das_partes_e_anonimizado(texto, nome):
+    content = anonymize_markdown(texto).content
+    assert nome not in content
+    assert "[PESSOA_001]" in content
+
+
+@pytest.mark.parametrize("texto, nome", [
+    ("a entrega foi presenciada por Paulo Henrique Matos, que confirmou", "Paulo Henrique Matos"),
+    ("conforme relatou Fernanda Oliveira em depoimento", "Fernanda Oliveira"),
+    ("assinado por Antônio Carlos de Souza", "Antônio Carlos de Souza"),
+])
+def test_anon_003_nome_com_prenome_conhecido_e_anonimizado_sem_rotulo(texto, nome):
+    content = anonymize_markdown(texto).content
+    assert nome not in content
+    assert "[PESSOA_001]" in content
+
+
+@pytest.mark.parametrize("texto", [
+    "aplica-se a Lei Maria da Penha (Lei nº 11.340/2006)",
+    "Comarca de São Paulo e de Santa Maria",
+    "pesquisa da Fundação Getúlio Vargas",
+    "pagamento ao Banco do Brasil S.A.",
+    "Tribunal de Justiça do Estado de São Paulo",
+    "Hospital São José, Escola Dom Pedro",
+])
+def test_anon_003_nomes_de_instituicoes_e_leis_nao_viram_pessoa(texto):
+    assert anonymize_markdown(texto).content == texto
+
+
+def test_anon_003_nome_detectado_e_substituido_em_todas_as_ocorrencias():
+    texto = (
+        "Requerente: Mariana Souza Ferreira, brasileira, casada. "
+        "Notificada, a Sra. Ferreira compareceu. Mariana Ferreira assinou o termo. "
+        "Recibo em nome de MARIANA SOUZA FERREIRA."
+    )
+    result = anonymize_markdown(texto)
+
+    assert "Ferreira" not in result.content and "FERREIRA" not in result.content
+    assert "Mariana" not in result.content
+    assert result.content.count("[PESSOA_001]") == 4
+    assert "[PESSOA_002]" not in result.content
+
+
+def test_anon_007_empresa_com_nome_de_pessoa_do_documento_e_anonimizada():
+    texto = (
+        "Requerido: Roberto Alves Camargo, brasileiro, sócio da Camargo Distribuidora Ltda., "
+        "com conta no Banco do Brasil S.A."
+    )
+    content = anonymize_markdown(texto).content
+
+    assert "Camargo" not in content
+    assert "[EMPRESA_001]" in content
+    assert "Banco do Brasil S.A." in content  # sem nome de pessoa: preservada
+
+
+def test_anon_003_restauracao_devolve_o_nome_completo():
+    texto = "Requerente: Mariana Souza Ferreira, brasileira. A Sra. Ferreira compareceu."
+    result = anonymize_markdown(texto)
+
+    restored = restore_placeholders(result.content, result.placeholders)
+    assert restored.count("MARIANA SOUZA FERREIRA") == 2
 
 
 @pytest.mark.parametrize("texto", [
@@ -194,7 +258,7 @@ def test_registro_lista_todos_os_ids_testados_aqui():
     """Todo ID usado nesta suíte precisa existir em docs/BUGS.md."""
     registry = (Path(__file__).parents[2] / "docs" / "BUGS.md").read_text(encoding="utf-8")
     for bug_id in ("SEC-003", "SEC-004", "SEC-007", "ANON-001", "ANON-003",
-                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002"):
+                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1"):
         assert f"**{bug_id}**" in registry, bug_id
 
 
@@ -282,3 +346,17 @@ def test_obs_7_nomes_em_maiusculas_continuam_anonimizados(texto, nome):
 def test_anon_002_numero_do_processo_e_preservado(texto):
     """DECISION-016: número de processo não é dado pessoal e fica no texto."""
     assert anonymize_markdown(texto).content == texto
+
+
+def test_perf_1_anonimizar_processo_longo_nao_e_quadratico(tmp_path):
+    """PERF-1: olhar o texto inteiro antes de cada nome deixava 300 páginas em ~36 s."""
+    import time
+
+    from tests.fixtures.peticao_ficticia import build
+
+    with fitz.open(build(tmp_path / "peticao.pdf")) as doc:
+        texto = " ".join(page.get_text() for page in doc) * 150  # ~300 páginas
+
+    inicio = time.perf_counter()
+    anonymize_markdown(texto)
+    assert time.perf_counter() - inicio < 30  # folga larga: o defeito levava ~36 s aqui

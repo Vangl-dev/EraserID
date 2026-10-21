@@ -35,6 +35,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Etapa 3 — nomes por regras
+
+- Nome na qualificação das partes ("MARIA SILVA, brasileira, casada") e nome iniciado por prenome conhecido são detectados sem rótulo (ANON-003)
+- Cada nome é substituído em todas as ocorrências, inclusive "Prenome Sobrenome" e "Sra. Sobrenome", com o mesmo placeholder
+- Empresa que contém nome de pessoa vira `[EMPRESA_n]` (ANON-007)
+- Lista inicial de prenomes em `src/document_pipeline/first_names.py`, a ampliar com dados do IBGE
+
 ### Etapa 2 — anonimização e validação
 
 - OAB detectada em todas as formas comuns ("OAB/SP 123.456", "sob o nº", "123.456/SP"); placa, PIS/NIT/PASEP e CNH quando há rótulo (ANON-001)

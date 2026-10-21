@@ -22,6 +22,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
+from src.document_pipeline.first_names import (
+    FIRST_NAMES,
+    NOT_PERSON_CONTEXT,
+    NOT_PERSON_PHRASES,
+)
 from src.document_pipeline.utils import logger
 
 
@@ -65,7 +70,26 @@ LEGAL_CAPS_TERMS = frozenset("""
     REQUERENTE REQUERIDO REQUERIDA AUTOR AUTORA RÉU RÉ RECLAMANTE RECLAMADA RECLAMADO
     EXEQUENTE EXECUTADO EXECUTADA APELANTE APELADO APELADA AGRAVANTE AGRAVADO
     JUDICIA EXTRA CLÁUSULA CLÁUSULAS ANEXO OBJETO
+    LTDA LTDA. EIRELI EPP S/A S.A. SA CIA CIA. COMPANHIA BANCO
 """.split())
+
+# Palavras com maiúscula no início da frase que não fazem parte do nome.
+SENTENCE_STARTERS = frozenset("""
+    A O AS OS E EM NO NA NOS NAS AO AOS À ÀS DA DO PELA PELO PARA POR QUE
+    REQUER CONFORME SEGUNDO SENDO ONDE COMO QUANDO TAMBÉM ASSIM ENTÃO
+""".split())
+
+# Após o nome, indicam a qualificação de uma parte ("FULANO, brasileiro, casado").
+_QUALIFIERS = (r"(?i:brasileir[oa]s?|portugues[a]?|estrangeir[oa]|naturalizad[oa]|solteir[oa]|"
+               r"casad[oa]|divorciad[oa]|viúv[oa]|separad[oa]|nascid[oa]|inscrit[oa]|portador[a]?|"
+               r"residente|domiciliad[oa]|empresári[oa]|aposentad[oa]|menor|maior)\b")
+_CONNECTORS = {"de", "da", "do", "dos", "das", "e", "von", "van"}
+_FIRST_NAME_RE = "(?i:" + "|".join(sorted(FIRST_NAMES, key=len, reverse=True)) + ")"
+_HONORIFIC_RE = r"(?i:Sr\.|Sra\.|Srta\.|Dr\.|Dra\.|Dona|Senhor|Senhora)"
+COMPANY_PATTERN = re.compile(
+    r"(?P<name>(?:[A-ZÀ-Ú][\wÀ-Úà-ú&'\-]*\.?[ \t]+(?:(?i:de|da|do|dos|das|e)[ \t]+)?){1,6})"
+    r"(?P<suffix>(?i:ltda)\.?|S\.[ \t]?A\.|S/A\b|EIRELI\b|EPP\b|ME\b)"
+)
 
 
 class AnonymizationError(Exception):
@@ -305,15 +329,20 @@ class Anonymizer:
         return ADDRESS_PATTERN.sub(replace, text)
 
     def _anonymize_names(self, text: str) -> str:
-        """Anonimiza nomes de pessoas.
+        """Anonimiza nomes de pessoas, só com regras.
 
-        Combina três estratégias:
-        1. Nome precedido por título honorífico (Sr., Sra., Dr., etc.)
-        2. Nome precedido por rótulo processual (Requerente:, Requerido:, pai, mãe...)
-        3. Nomes totalmente em maiúsculas (2+ palavras), excluídos cabeçalhos protegidos
+        Estratégias, nesta ordem:
+        1. Nome após tratamento (Sr., Sra., Dr., Dra.)
+        2. Nome após rótulo processual (Requerente:, Réu, Testemunha, mãe...)
+        3. Nome na qualificação das partes ("FULANO, brasileiro, casado")
+        4. Nome que começa com prenome conhecido (``first_names.py``)
+        5. Empresa que contém nome de pessoa do documento (ANON-007)
+        6. Nomes totalmente em maiúsculas (3+ palavras), exceto títulos jurídicos
+        7. Propagação: todas as ocorrências de cada nome, também "Prenome
+           Sobrenome" e "Sra. Sobrenome"
 
-        O mesmo nome recebe sempre o mesmo placeholder (canonicalização por
-        nome em maiúsculas, ignorando títulos honoríficos).
+        O mesmo nome recebe sempre o mesmo placeholder (forma canônica em
+        maiúsculas).
         """
         # Só rótulo e partículas ignoram maiúsculas: cada palavra do nome precisa
         # começar com maiúscula, senão "O autor pede tutela" viraria nome (OBS-4).
@@ -329,31 +358,149 @@ class Anonymizer:
             r"(?i:Requerente|Requerido|Autor|Réu|Ré|Exequente|Executado|"
             r"Agravante|Agravado|Recorrente|Recorrido|Interessado|Testemunha|pai|mãe)"
         )
+        qualification = (rf"(?P<name>{name_token}(?:[ \t]+(?:{name_token}|{connector})){{1,6}})"
+                         rf"(?=,[ \t]*{_QUALIFIERS})")
+        first_name = (rf"(?<![\wÀ-ú])(?P<name>(?=[A-ZÀ-Ú]){_FIRST_NAME_RE}"
+                      rf"(?:[ \t]+(?:{connector}[ \t]+)?{name_token}){{1,5}})(?![\wÀ-ú])")
         all_caps = r"(?P<name>[A-ZÀ-Ú]{2,}(?:[ \t]+[A-ZÀ-Ú]{2,}){2,})"
 
-        patterns = [
-            rf"{honorific}[ \t]+{name_group}",
-            rf"\b{labels}\b[ \t]*:?[ \t]*{name_group}",
-            all_caps,
-        ]
+        def substitute(match: re.Match, name_start: int, name_end: int) -> str:
+            name = match.string[name_start:name_end]
+            canonical = re.sub(r"\s+", " ", name).upper().strip()
+            placeholder = self._person_placeholder(canonical)
+            whole = match.group(0)
+            offset = name_start - match.start()
+            return whole[:offset] + placeholder + whole[offset + len(name):]
 
         def replace(match: re.Match) -> str:
             if self._is_in_protected_range(match.start()):
                 return match.group(0)
+            return substitute(match, match.start("name"), match.end("name"))
+
+        def replace_trimmed(match: re.Match) -> str:
+            """Descarta palavras de início de frase ou de título antes do nome."""
+            if self._is_in_protected_range(match.start()):
+                return match.group(0)
+            words = list(re.finditer(r"\S+", match.group("name")))
+            while words and (words[0].group().upper() in SENTENCE_STARTERS
+                             or words[0].group().upper() in LEGAL_CAPS_TERMS
+                             or words[0].group().lower() in _CONNECTORS):
+                words.pop(0)
+            if len([w for w in words if w.group().lower() not in _CONNECTORS]) < 2:
+                return match.group(0)
+            if LEGAL_CAPS_TERMS.intersection(w.group().upper() for w in words):
+                return match.group(0)
+            base = match.start("name")
+            return substitute(match, base + words[0].start(), base + words[-1].end())
+
+        def replace_first_name(match: re.Match) -> str:
             name = match.group("name")
-            canonical = re.sub(r"\s+", " ", name).upper().strip()
-            placeholder = self._create_placeholder("PESSOA", canonical)
-            return match.group(0).replace(name, placeholder, 1)
+            canonical = " ".join(name.split()).upper()
+            # Só a palavra anterior importa: olhar o texto inteiro seria quadrático.
+            before = re.search(r"(\S+)\s*$", match.string[max(0, match.start() - 40):match.start()])
+            if (before and before.group(1).upper() in NOT_PERSON_CONTEXT
+                    or any(canonical.startswith(phrase) for phrase in NOT_PERSON_PHRASES)
+                    or LEGAL_CAPS_TERMS.intersection(canonical.split())):
+                return match.group(0)
+            return replace(match)
 
         def replace_caps(match: re.Match) -> str:
             if LEGAL_CAPS_TERMS.intersection(match.group("name").split()):
                 return match.group(0)  # título ou cabeçalho jurídico
             return replace(match)
 
-        for pattern in patterns:
+        steps = [
+            (rf"{honorific}[ \t]+{name_group}", replace),
+            (rf"\b{labels}\b[ \t]*:?[ \t]*{name_group}", replace),
+            (qualification, replace_trimmed),
+            (first_name, replace_first_name),
+        ]
+        for pattern, replacer in steps:
             self._protected_ranges = self._find_protected_ranges(text)
-            text = re.sub(pattern, replace_caps if pattern == all_caps else replace, text)
+            text = re.sub(pattern, replacer, text)
 
+        text = self._anonymize_companies(text)
+        self._protected_ranges = self._find_protected_ranges(text)
+        text = re.sub(all_caps, replace_caps, text)
+        return self._propagate_names(text)
+
+    def _person_placeholder(self, canonical: str) -> str:
+        """Placeholder de uma pessoa, reaproveitado se for forma curta de nome conhecido.
+
+        "MARIANA FERREIRA" é a mesma pessoa que "MARIANA SOUZA FERREIRA": mesmo
+        prenome, mesmo último sobrenome e palavras contidas no nome completo.
+        """
+        if canonical not in self._mapping:
+            core = [word for word in canonical.split() if word.lower() not in _CONNECTORS]
+            for original, placeholder in self._mapping.items():
+                if not placeholder.startswith("[PESSOA_"):
+                    continue
+                known = [word for word in original.split() if word.lower() not in _CONNECTORS]
+                if (len(known) > len(core) >= 2 and known[0] == core[0]
+                        and known[-1] == core[-1] and set(core) <= set(known)):
+                    self._mapping[canonical] = placeholder
+                    break
+        return self._create_placeholder("PESSOA", canonical)
+
+    def _known_name_words(self) -> set[str]:
+        return {
+            word
+            for original, placeholder in self._mapping.items()
+            if placeholder.startswith("[PESSOA_")
+            for word in original.split()
+            if word.lower() not in _CONNECTORS and len(word) >= 3
+        }
+
+    def _anonymize_companies(self, text: str) -> str:
+        """Anonimiza empresas cujo nome contém nome de pessoa (ANON-007)."""
+        person_words = self._known_name_words() | FIRST_NAMES
+
+        def replace(match: re.Match) -> str:
+            if self._is_in_protected_range(match.start()):
+                return match.group(0)
+            words = {word.strip(".").upper() for word in match.group("name").split()}
+            if not words & person_words:
+                return match.group(0)
+            return self._create_placeholder("EMPRESA", match.group(0).strip())
+
+        self._protected_ranges = self._find_protected_ranges(text)
+        return COMPANY_PATTERN.sub(replace, text)
+
+    def _propagate_names(self, text: str) -> str:
+        """Substitui todas as ocorrências de cada nome já detectado.
+
+        Também "Prenome Sobrenome" (nomes de 3+ palavras) e o sobrenome após
+        tratamento ("Sra. Ferreira"). As variantes entram no mapeamento com o
+        mesmo placeholder, para que a tarja do PDF também as encontre.
+        """
+        people = sorted(
+            ((original, placeholder) for original, placeholder in self._mapping.items()
+             if placeholder.startswith("[PESSOA_")),
+            key=lambda item: -len(item[0]),
+        )
+        for original, placeholder in people:
+            words = original.split()
+            core = [word for word in words if word.lower() not in _CONNECTORS]
+            variants = [words]
+            if len(core) >= 3:
+                variants.append([core[0], core[-1]])
+            for variant in variants:
+                pattern = re.compile(
+                    r"(?<![\wÀ-ú])" + r"\s+".join(map(re.escape, variant)) + r"(?![\wÀ-ú])",
+                    re.IGNORECASE,
+                )
+                text, count = pattern.subn(placeholder, text)
+                if count and variant is not words:
+                    self._mapping.setdefault(" ".join(variant), placeholder)
+
+            if len(core) >= 2:
+                surname = re.compile(
+                    rf"(?P<title>{_HONORIFIC_RE}[ \t]+){re.escape(core[-1])}(?![\wÀ-ú])",
+                    re.IGNORECASE,
+                )
+                text, count = surname.subn(lambda m: m.group("title") + placeholder, text)
+                if count:
+                    self._mapping.setdefault(core[-1], placeholder)
         return text
 
     def anonymize(self, text: str) -> AnonymizationResult:
@@ -415,6 +562,7 @@ class Anonymizer:
         self._protected_ranges = self._find_protected_ranges(result)
         result = self._anonymize_names(result)
         stats["pessoa"] = self._counters.get("PESSOA", 0)
+        stats["empresa"] = self._counters.get("EMPRESA", 0)
 
         stats["total"] = sum(stats.values())
 
@@ -455,7 +603,11 @@ def restore_placeholders(text: str, mapping: Optional[dict[str, str]]) -> str:
     """
     if not mapping:
         return text
-    by_placeholder = {placeholder: original for original, placeholder in mapping.items()}
+    # Variantes de um nome ("MARIANA FERREIRA") usam o mesmo placeholder; vale a
+    # primeira forma registrada, o nome completo.
+    by_placeholder: dict[str, str] = {}
+    for original, placeholder in mapping.items():
+        by_placeholder.setdefault(placeholder, original)
     # Um original pode conter outro placeholder (ex.: endereço com [CEP_001]).
     for _ in range(3):
         restored = re.sub(

@@ -198,9 +198,8 @@ apenas os dados que o anonimizador detecta no texto do PDF.
 
 ### Exemplos
 
-- Nome sem rótulo processual e fora da qualificação das partes
-- Número de inscrição na OAB (ainda não detectado)
-- Nome de empresa que contém nome de pessoa
+- Nome raro (fora da lista de prenomes) sem rótulo processual e fora da qualificação das partes
+- Pessoas diferentes com o mesmo sobrenome usado após tratamento ("Sra. Silva") recebem o mesmo placeholder
 - Assinatura manuscrita, carimbo ou foto (imagens pequenas não são tarjadas)
 - Texto desenhado como vetor, sem camada de texto
 
