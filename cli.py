@@ -85,27 +85,22 @@ def _print_result(file_path: Path, output_dir: Path, mode: str) -> None:
 
 
 def _process_markdown(file_path: Path, output_dir: Path) -> None:
-    from src.engines.mineru_engine import MinerUEngine
-    from src.document_pipeline.anonymize import restore_placeholders
-    from src.document_pipeline.normalize import normalize_markdown
+    """Gera só o Markdown original, pelo mesmo pipeline do modo anonimizar.
 
-    engine = MinerUEngine()
-    if not engine.can_convert(file_path):
-        raise ValueError(
-            f"Formato não suportado: {file_path.suffix}. "
-            "Apenas PDF digital pode ser tarjado antes do envio ao MinerU."
-        )
+    PDF passa pela tarja antes do MinerU; outros formatos são convertidos
+    localmente (SEC-010).
+    """
+    from src.bootstrap import create_services
 
     print(f"Processando: {file_path.name}")
-    print("Motor: MinerU")
+    print("Motor: MinerU (PDF, após tarja) ou conversão local")
     print("Modo: markdown")
 
-    result = engine.convert(file_path)
-    normalized = restore_placeholders(normalize_markdown(result.content), result.mapping)
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    md_path = output_dir / f"{file_path.stem}.md"
-    md_path.write_text(normalized, encoding="utf-8")
+    create_services().process_file(file_path, "conversion", {
+        "conversion_engine": "mineru",
+        "exports": {"markdown": True, "anonymized": False},
+        "output_path": output_dir,
+    })
 
     _print_result(file_path, output_dir, "markdown")
 
@@ -126,6 +121,7 @@ def _process_anonymize(file_path: Path, output_dir: Path, event_callback=None) -
     config = {
         "conversion_engine": "mineru",
         "exports": {"markdown": True, "anonymized": True},
+        "diagnostics": True,  # grava o _validation.json
         "output_path": output_dir,
     }
 

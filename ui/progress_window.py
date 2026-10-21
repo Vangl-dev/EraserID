@@ -55,18 +55,16 @@ class ProcessingWorker(QThread):
             self.finished.emit(False, str(exc), {})
 
     def _run_markdown(self) -> None:
-        from src.engines.mineru_engine import MinerUEngine
-        from src.document_pipeline.anonymize import restore_placeholders
-        from src.document_pipeline.normalize import normalize_markdown
+        """Só o Markdown original, pelo pipeline oficial (SEC-010: DOCX fica local)."""
+        from src.bootstrap import create_services
 
-        engine = MinerUEngine(progress_callback=self._progress_callback)
-        result = engine.convert(self._file_path)
-        normalized = restore_placeholders(normalize_markdown(result.content), result.mapping)
-
-        self._output_dir.mkdir(parents=True, exist_ok=True)
-        md_path = self._output_dir / f"{self._file_path.stem}.md"
-        md_path.write_text(normalized, encoding="utf-8")
-        self._output_paths = {"markdown": str(md_path)}
+        create_services().process_file(self._file_path, "conversion", {
+            "conversion_engine": "mineru",
+            "exports": {"markdown": True, "anonymized": False},
+            "output_path": self._output_dir,
+            "progress_callback": self._progress_callback,
+        })
+        self._output_paths = {"markdown": str(self._output_dir / f"{self._file_path.stem}.md")}
 
     def _run_anonymize(self) -> None:
         from src.bootstrap import create_services
@@ -75,6 +73,7 @@ class ProcessingWorker(QThread):
         config = {
             "conversion_engine": "mineru",
             "exports": {"markdown": True, "anonymized": True},
+            "diagnostics": True,  # grava o _validation.json
             "output_path": self._output_dir,
             "progress_callback": self._progress_callback,
         }

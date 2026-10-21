@@ -148,10 +148,18 @@ class PipelineEngine:
             (output_dir / f"{file_path.stem}.md").write_text(original_content, encoding="utf-8")
         if config.get("exports", {}).get("anonymized", True):
             (output_dir / f"{file_path.stem}_anon.md").write_text(anon.content, encoding="utf-8")
-        validation_path = output_dir / f"{file_path.stem}_validation.json"
-        save_validation_report(validation, validation_path)
+        if config.get("exports", {}).get("yaml", False):
+            # Mapa placeholder ↔ dado original: contém dados pessoais, fica só no computador.
+            from src.exporters.yaml_exporter import YAMLExporter
+
+            yaml_path = YAMLExporter().export(result, output_dir)
+            if yaml_path:
+                result.metadata["yaml_file"] = str(yaml_path)
         result.metadata["validation"] = validation.to_dict()
-        result.metadata["validation_file"] = str(validation_path)
+        if config.get("diagnostics", False):
+            validation_path = output_dir / f"{file_path.stem}_validation.json"
+            save_validation_report(validation, validation_path)
+            result.metadata["validation_file"] = str(validation_path)
         result.metadata["output_dir"] = str(output_dir)
         return result
 

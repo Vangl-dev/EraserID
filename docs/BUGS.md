@@ -23,8 +23,6 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 
 | ID | Problema | Teste (xfail) | Etapa |
 |----|----------|---------------|-------|
-| **OBS-2** | As caixas "YAML" e "Diagnósticos" da interface são ignoradas pelo pipeline oficial (mesma classe de defeito do BUG-001). | nenhum | 4 |
-| **SEC-010** | Modo "Gerar Markdown" (CLI e janela do Dolphin) recusa DOCX, enquanto o modo anonimizar converte DOCX localmente. Comportamento inconsistente. | nenhum | 4 |
 | **ANON-008** | Limites da detecção de nomes por regras: forma curta que aparece **antes** do nome completo recebe placeholder próprio; o sobrenome usado após tratamento ("Sra. Silva") é tarjado em todo o documento, juntando pessoas diferentes com o mesmo sobrenome; nome raro fora da lista de prenomes e sem rótulo ou qualificação escapa. A lista de prenomes é inicial e deve ser ampliada com os dados do IBGE. | nenhum | 5 (revisão) |
 | **SEC-011** | Imagens pequenas (assinatura, carimbo, foto) e texto desenhado como vetor não são tarjados. | nenhum | 5 |
 
@@ -54,6 +52,10 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 | **ANON-007** | Empresa com nome de pessoa ("Camargo Distribuidora Ltda.") não era tarjada. Agora vira `[EMPRESA_n]` quando contém nome de pessoa; as demais ("Banco do Brasil S.A.") ficam. | `tests/regression/…::test_anon_007_*`, `::test_peticao_ficticia_*` |
 | **PERF-1** | A detecção por prenome olhava todo o texto anterior a cada nome: 300 páginas levavam ~36 s. Agora ~3 s. | `tests/regression/…::test_perf_1_*` |
 | **OBS-7** | Títulos jurídicos em maiúsculas viravam PESSOA ("EXCELENTÍSSIMO SENHOR DOUTOR JUIZ DE DIREITO", "AÇÃO DE COBRANÇA"), apagando o tipo da ação e os títulos das seções. Agora uma sequência com termo de `LEGAL_CAPS_TERMS` não é nome. | `tests/regression/…::test_obs_7_*` |
+| **OBS-2** | As caixas "YAML" e "Diagnósticos" eram ignoradas pelo pipeline oficial. Agora "YAML" gera `_mapa.yml` e "Diagnósticos" grava o `_validation.json` (a validação roda sempre). | `tests/regression/…::test_obs_2_*` |
+| **BUG-011** | A janela procurava `{stem}.yaml`, mas o exportador grava `{stem}_mapa.yml`: o YAML nunca apareceria. | `tests/regression/…::test_bug_011_*` |
+| **SEC-010** | O modo "Gerar Markdown" (CLI e Dolphin) chamava o MinerU direto e recusava DOCX. Agora usa o pipeline oficial: PDF é tarjado, os demais formatos ficam locais. | `tests/regression/…::test_sec_010_*`, `tests/unit/test_cli.py` |
+| **MD-1** | Artefatos do MinerU no Markdown: blocos ` ```txt ` em parágrafos, placeholders repetidos, numeração de página e cabeçalhos/rodapés repetidos. Tabelas que continuam nas páginas seguintes não perdem linhas. | `tests/unit/test_normalize.py` |
 | **PONTA A PONTA** | Petição fictícia completa (duas colunas, tabela, metadados): nenhum dado plantado sobra e o conteúdo jurídico é preservado. | `tests/regression/…::test_peticao_ficticia_*` (gerador em `tests/fixtures/peticao_ficticia.py`) |
 | **BUG-006** | "Sucesso" falso com Markdown vazio ou curto (caminho local). | `tests/unit/test_document_validator.py::test_empty_document`, `::test_short_content` |
 

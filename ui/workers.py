@@ -59,10 +59,9 @@ class WorkerArquivo(QThread):
             if anon_path.exists():
                 result["anon"] = str(anon_path)
 
-        if exports.get("yaml", True) and doc.mapping:
-            yaml_path = output_path / f"{stem}.yaml"
-            if yaml_path.exists():
-                result["yaml"] = str(yaml_path)
+        yaml_path = doc.metadata.get("yaml_file")
+        if exports.get("yaml", False) and yaml_path and Path(yaml_path).exists():
+            result["yaml"] = yaml_path
 
         validation_path = doc.metadata.get("validation_file")
         if validation_path and Path(validation_path).exists():

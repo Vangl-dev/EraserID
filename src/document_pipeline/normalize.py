@@ -24,6 +24,88 @@ class NormalizationError(Exception):
     """Erro durante a normalização do Markdown."""
 
 
+# --- Limpeza de artefatos do MinerU (etapa 4) ------------------------------
+
+PROSE_FENCE_PATTERN = re.compile(r"```(?:txt|text|plaintext)?[ \t]*\n(.*?)\n?```", re.DOTALL)
+REPEATED_PLACEHOLDER_PATTERN = re.compile(r"(\[[A-Z]+_\d+\])(?:[ \t]*\1)+")
+PAGE_NUMBER_PATTERN = re.compile(
+    r"^(?:(?:p[áa]g(?:ina)?\.?\s*)?\d{1,4}\s*(?:/|de)\s*\d{1,4}|(?:fls?\.|folhas?)\s*\d{1,5}|-?\s*\d{1,4}\s*-?)$",
+    re.IGNORECASE,
+)
+# Linhas examinadas no início e no fim de cada página (cabeçalho e rodapé).
+EDGE_LINES = 2
+MIN_PAGES_FOR_REPEATS = 3
+
+
+def unwrap_prose_code_blocks(markdown: str) -> str:
+    """Desembrulha blocos ```txt (ou sem linguagem) que o MinerU põe em parágrafos.
+
+    Processos não têm código; blocos com linguagem declarada (```python) ficam.
+    """
+    return PROSE_FENCE_PATTERN.sub(lambda match: match.group(1), markdown)
+
+
+def collapse_repeated_placeholders(markdown: str) -> str:
+    """Junta placeholders iguais em sequência ("[PESSOA_003] [PESSOA_003]")."""
+    return REPEATED_PLACEHOLDER_PATTERN.sub(r"\1", markdown)
+
+
+def _line_signature(line: str) -> str:
+    """Forma comparável: palavras com dígito e placeholders viram "#"."""
+    text = re.sub(r"\[[A-Z]+_\d+\]", "#", line.strip().lower())
+    return re.sub(r"\b\w*\d\w*\b", "#", text)
+
+
+def _is_table_line(line: str) -> bool:
+    """Linhas de tabela que continuam na página seguinte não são cabeçalho."""
+    return line.lstrip().startswith(("|", "<"))
+
+
+def remove_repeated_page_lines(markdown: str) -> str:
+    """Remove numeração de página e cabeçalhos/rodapés repetidos.
+
+    Só são examinadas as primeiras e últimas linhas de cada página. Uma linha que
+    se repete nessas posições em pelo menos metade das páginas (mínimo 3) é
+    mantida apenas na primeira ocorrência. Linhas de tabela nunca são removidas.
+    Sem marcadores de página, nada muda.
+    """
+    lines = markdown.split("\n")
+    page_starts = [i for i, line in enumerate(lines) if PAGE_MARKER_PATTERN.match(line.strip())]
+    if not page_starts:
+        return markdown
+
+    bounds = list(zip(page_starts, page_starts[1:] + [len(lines)]))
+    edges_by_page = []
+    for start, end in bounds:
+        content = [i for i in range(start + 1, end) if lines[i].strip()]
+        edges_by_page.append(sorted(set(content[:EDGE_LINES] + content[-EDGE_LINES:])))
+
+    remove: set[int] = set()
+    for edges in edges_by_page:
+        remove.update(i for i in edges if PAGE_NUMBER_PATTERN.match(lines[i].strip()))
+
+    if len(bounds) >= MIN_PAGES_FOR_REPEATS:
+        pages_with: dict[str, int] = {}
+        for edges in edges_by_page:
+            for signature in {_line_signature(lines[i]) for i in edges
+                              if i not in remove and not _is_table_line(lines[i])}:
+                pages_with[signature] = pages_with.get(signature, 0) + 1
+        threshold = max(MIN_PAGES_FOR_REPEATS, (len(bounds) + 1) // 2)
+        repeated = {sig for sig, count in pages_with.items() if count >= threshold}
+        seen: set[str] = set()
+        for edges in edges_by_page:
+            for i in edges:
+                signature = _line_signature(lines[i])
+                if signature in repeated and i not in remove:
+                    if signature in seen:
+                        remove.add(i)
+                    seen.add(signature)
+
+    if remove:
+        logger.info("Removidas %d linhas de cabeçalho, rodapé ou numeração", len(remove))
+    return "\n".join(line for i, line in enumerate(lines) if i not in remove)
+
+
 def normalize_headings(markdown: str) -> str:
     """Normaliza títulos Markdown para hierarquia consistente.
 
@@ -301,7 +383,8 @@ def normalize_markdown(markdown: str) -> str:
     """Normaliza um documento Markdown completo.
 
     Aplica todas as normalizações na ordem correta:
-    1. Quebras de linha
+    1. Quebras de linha, artefatos do MinerU (blocos ```txt, placeholders
+       repetidos, cabeçalhos/rodapés e numeração de página)
     2. Títulos
     3. Listas
     4. Blocos de código
@@ -327,6 +410,9 @@ def normalize_markdown(markdown: str) -> str:
 
     try:
         result = normalize_line_breaks(markdown)
+        result = unwrap_prose_code_blocks(result)
+        result = collapse_repeated_placeholders(result)
+        result = remove_repeated_page_lines(result)
         result = normalize_headings(result)
         result = normalize_lists(result)
         result = normalize_code_blocks(result)

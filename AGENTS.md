@@ -19,7 +19,8 @@ mensagens e documentação seguem o idioma existente.
 
 ```
 PDF → redact.py (tarja local + conferência) → MinerU → normalize.py
-    → anonymize.py (2ª passada) → validate.py → documento.md / _anon.md / _validation.json
+    → anonymize.py (2ª passada) → validate.py → documento.md / _anon.md
+      (+ _validation.json com diagnósticos, + _mapa.yml com YAML)
 ```
 
 | Arquivo | Papel |

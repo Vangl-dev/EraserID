@@ -17,7 +17,8 @@ def test_official_pipeline_exports_original_anonymized_and_validation(tmp_path, 
 
     result = engine._run_official_pipeline(
         source,
-        {"conversion_engine": "mineru", "exports": {"markdown": True, "anonymized": True}, "output_path": tmp_path},
+        {"conversion_engine": "mineru", "exports": {"markdown": True, "anonymized": True},
+         "diagnostics": True, "output_path": tmp_path},
     )
 
     markdown = (tmp_path / "processo.md").read_text(encoding="utf-8")

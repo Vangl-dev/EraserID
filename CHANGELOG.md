@@ -35,6 +35,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Etapa 4 — Markdown e opções da interface
+
+- Limpeza do Markdown devolvido: blocos ```txt em parágrafos, placeholders repetidos, numeração de página e cabeçalhos/rodapés repetidos (mantidos na primeira página) (MD-1)
+- Caixa "YAML" gera `_mapa.yml`; caixa "Diagnósticos" controla o `_validation.json`, que deixa de ser gravado por padrão na janela (OBS-2)
+- A janela encontra o YAML gerado (BUG-011)
+- Modo "Gerar Markdown" usa o pipeline oficial: DOCX convertido localmente também nesse modo (SEC-010)
+
 ### Etapa 3 — nomes por regras
 
 - Nome na qualificação das partes ("MARIA SILVA, brasileira, casada") e nome iniciado por prenome conhecido são detectados sem rótulo (ANON-003)

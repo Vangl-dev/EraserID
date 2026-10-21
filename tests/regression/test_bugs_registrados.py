@@ -258,7 +258,7 @@ def test_registro_lista_todos_os_ids_testados_aqui():
     """Todo ID usado nesta suíte precisa existir em docs/BUGS.md."""
     registry = (Path(__file__).parents[2] / "docs" / "BUGS.md").read_text(encoding="utf-8")
     for bug_id in ("SEC-003", "SEC-004", "SEC-007", "ANON-001", "ANON-003",
-                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1"):
+                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1", "OBS-2", "BUG-011", "SEC-010", "MD-1"):
         assert f"**{bug_id}**" in registry, bug_id
 
 
@@ -360,3 +360,86 @@ def test_perf_1_anonimizar_processo_longo_nao_e_quadratico(tmp_path):
     inicio = time.perf_counter()
     anonymize_markdown(texto)
     assert time.perf_counter() - inicio < 30  # folga larga: o defeito levava ~36 s aqui
+
+
+# --- Etapa 4: opções da interface e modo "Gerar Markdown" ---------------------
+
+
+def _run_official(tmp_path, monkeypatch, **config):
+    from src.core.models.document import DocumentResult
+    from src.services.pipeline_engine import PipelineEngine
+
+    engine = PipelineEngine(MagicMock(), MagicMock(), MagicMock(), MagicMock())
+    source = tmp_path / "processo.pdf"
+    source.touch()
+    converted = DocumentResult(
+        original_path=source,
+        content="<!-- PAGE:1 -->\n\nRequerente: [PESSOA_001], CPF [CPF_001].",
+        mapping={"MARIANA SOUZA FERREIRA": "[PESSOA_001]", CPF: "[CPF_001]"},
+    )
+    monkeypatch.setattr(engine, "_run_conversion", lambda *_: converted)
+    exports = {"markdown": True, "anonymized": True, **config.pop("exports", {})}
+    return engine._run_official_pipeline(
+        source, {"conversion_engine": "mineru", "exports": exports, "output_path": tmp_path, **config})
+
+
+def test_obs_2_yaml_e_gerado_so_quando_pedido(tmp_path, monkeypatch):
+    _run_official(tmp_path, monkeypatch, exports={"yaml": False})
+    assert not (tmp_path / "processo_mapa.yml").exists()
+
+    result = _run_official(tmp_path, monkeypatch, exports={"yaml": True})
+    mapa = tmp_path / "processo_mapa.yml"
+    assert mapa.exists() and CPF in mapa.read_text(encoding="utf-8")
+    assert result.metadata["yaml_file"] == str(mapa)
+
+
+def test_obs_2_validacao_so_e_gravada_com_diagnosticos(tmp_path, monkeypatch):
+    result = _run_official(tmp_path, monkeypatch, diagnostics=False)
+    assert not (tmp_path / "processo_validation.json").exists()
+    assert "valid" in result.metadata["validation"]  # a validação roda mesmo assim
+
+    _run_official(tmp_path, monkeypatch, diagnostics=True)
+    assert (tmp_path / "processo_validation.json").exists()
+
+
+def test_bug_011_janela_encontra_o_yaml_gerado(tmp_path, monkeypatch):
+    from ui.workers import WorkerArquivo
+
+    result = _run_official(tmp_path, monkeypatch, exports={"yaml": True})
+    worker = WorkerArquivo.__new__(WorkerArquivo)
+    worker._config = {"exports": {"markdown": True, "anonymized": True, "yaml": True},
+                      "output_path": tmp_path}
+
+    assert worker._to_dict(result)["yaml"] == str(tmp_path / "processo_mapa.yml")
+
+
+def test_sec_010_modo_markdown_usa_o_pipeline_sem_gravar_anonimizado(tmp_path):
+    from cli import run
+
+    source = tmp_path / "contrato.docx"
+    source.write_bytes(b"docx")
+    service = MagicMock()
+
+    with patch("src.bootstrap.create_services", return_value=service):
+        assert run(["--markdown", str(source)]) == 0
+
+    file_path, _, config = service.process_file.call_args.args
+    assert file_path == source
+    assert config["exports"] == {"markdown": True, "anonymized": False}
+
+
+def test_sec_010_formato_que_nao_e_pdf_nao_chama_o_mineru(tmp_path, monkeypatch):
+    from src.bootstrap import create_services
+
+    monkeypatch.setattr(MinerUClient, "convert", MagicMock(side_effect=AssertionError("enviou")))
+    source = tmp_path / "peticao.txt"
+    source.write_text(f"Requerente: Mariana Souza Ferreira, brasileira, CPF {CPF}.\n" * 30,
+                      encoding="utf-8")
+
+    create_services().process_file(source, "anonymization", {
+        "conversion_engine": "mineru", "output_path": tmp_path,
+        "exports": {"markdown": True, "anonymized": True},
+    })
+
+    anon = (tmp_path / "peticao_anon.md").read_text(encoding="utf-8")
+    assert CPF not in anon and "Mariana" not in anon

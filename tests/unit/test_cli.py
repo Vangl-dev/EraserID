@@ -53,29 +53,18 @@ class TestCLIRun:
         result = run(["nonexistent.pdf"])
         assert result == 1
 
-    def test_markdown_mode_calls_engine(self, tmp_path):
+    def test_markdown_mode_calls_pipeline_without_anonymized_output(self, tmp_path):
         source = tmp_path / "test.pdf"
         source.touch()
+        mock_service = MagicMock()
 
-        mock_result = MagicMock()
-        mock_result.content = "# Hello\n\nWorld"
-        mock_result.mapping = None
-
-        with patch("src.engines.mineru_engine.MinerUEngine") as MockEngine, \
-             patch("src.document_pipeline.normalize.normalize_markdown", return_value="# Hello\n\nWorld") as mock_norm:
-            instance = MockEngine.return_value
-            instance.can_convert.return_value = True
-            instance.convert.return_value = mock_result
-
+        with patch("src.bootstrap.create_services", return_value=mock_service):
             result = run(["--markdown", str(source)])
 
-            assert result == 0
-            instance.convert.assert_called_once_with(source)
-            mock_norm.assert_called_once_with(mock_result.content)
-
-            md_path = tmp_path / "test.md"
-            assert md_path.exists()
-            assert md_path.read_text(encoding="utf-8") == "# Hello\n\nWorld"
+        assert result == 0
+        file_path, _, config = mock_service.process_file.call_args.args
+        assert file_path == source
+        assert config["exports"] == {"markdown": True, "anonymized": False}
 
     def test_anonymize_mode_calls_service(self, tmp_path):
         source = tmp_path / "test.pdf"
@@ -109,11 +98,11 @@ class TestCLIRun:
     def test_unsupported_format_returns_1(self, tmp_path):
         source = tmp_path / "test.xyz"
         source.touch()
+        mock_service = MagicMock()
+        mock_service.process_file.side_effect = ValueError("Formato não suportado")
 
-        with patch("src.engines.mineru_engine.MinerUEngine") as MockEngine:
-            MockEngine.return_value.can_convert.return_value = False
-            result = run(["--markdown", str(source)])
-            assert result == 1
+        with patch("src.bootstrap.create_services", return_value=mock_service):
+            assert run(["--markdown", str(source)]) == 1
 
     def test_propagation_of_processing_error(self, tmp_path):
         source = tmp_path / "test.pdf"

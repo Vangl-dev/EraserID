@@ -10,7 +10,7 @@ A interface usa a pipeline oficial `tarja local → MinerU → normalização �
 
 **Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. Somente PDFs digitais são enviados; PDFs digitalizados são recusados e DOCX/ODT/TXT/HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
 
-Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são agrupados em faixas de progresso, mas preservam um marcador `<!-- PAGE:N -->` por página. Por padrão, os arquivos `documento.md`, `documento_anon.md` e `documento_validation.json` são salvos ao lado do documento de origem; a pasta de saída pode ser escolhida na interface.
+Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são agrupados em faixas de progresso, mas preservam um marcador `<!-- PAGE:N -->` por página. Por padrão, os arquivos `documento.md` e `documento_anon.md` são salvos ao lado do documento de origem; a pasta de saída pode ser escolhida na interface.
 
 ## Funcionalidades
 
@@ -34,7 +34,14 @@ Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são ag
 
 - `documento.md`: Markdown com os dados originais, restaurados localmente
 - `documento_anon.md`: Markdown anonimizado, para enviar à IA
-- `documento_validation.json`: resultado da validação final
+- `documento_validation.json`: resultado da validação final (com "Diagnósticos"
+  marcado na janela; a CLI e o menu do Dolphin sempre geram)
+- `documento_mapa.yml`: mapa entre placeholder e dado original (com "YAML" marcado).
+  **Contém os dados pessoais em claro:** guarde-o no computador e nunca o envie à IA.
+
+O Markdown devolvido pelo MinerU é limpo antes de salvo: blocos de código em
+volta de parágrafos, placeholders repetidos, numeração de página e cabeçalhos
+ou rodapés repetidos em todas as páginas (mantidos só na primeira).
 
 ## Anonimização
 
