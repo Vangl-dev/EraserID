@@ -70,8 +70,21 @@ Connector remoto
 - O EraserID não controla política de retenção do serviço externo
 - O documento original permanece inalterado no computador do usuário
 
-### Capability Futura
-**PDF Layout Preserving Anonymization** — anonimização de PDF preservando layout antes de envio. Enquanto não existir, a aplicação não sugerirá anonimização prévia para PDFs.
+### Tarja antes do envio ao MinerU (DECISION-015)
+**PDF Layout Preserving Anonymization** — implementada para PDFs digitais em
+`src/document_pipeline/redact.py`. O MinerU recebe apenas uma cópia temporária
+em que:
+- o texto sensível foi removido do conteúdo do PDF (não apenas coberto) e
+  substituído pelo placeholder;
+- metadados, anexos, links, scripts e miniaturas foram apagados;
+- o nome do arquivo é aleatório.
+
+Cada página é enviada como um PDF de uma página só. Uma conferência independente
+reabre a cópia antes do envio e bloqueia o envio se algum dado detectado restar.
+O mapeamento (dado original → placeholder) nunca sai do computador.
+
+**Limites:** PDFs digitalizados e outros formatos não são enviados ao MinerU; a
+proteção cobre apenas o que o anonimizador detecta (ver docs/LIMITACOES.md).
 
 ---
 
@@ -155,9 +168,9 @@ pip list --outdated
 
 ## Referências
 
-- [AI_CONSTITUTION.md](AI_CONSTITUTION.md)
-- [DECISIONS.md](DECISIONS.md)
-- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [AGENTS.md](AGENTS.md) — regras para quem desenvolve o projeto (pessoas e IAs)
+- [docs/DECISIONS.md](docs/DECISIONS.md)
+- [docs/BUGS.md](docs/BUGS.md) — registro de bugs e regras de não regressão
 
 ---
 

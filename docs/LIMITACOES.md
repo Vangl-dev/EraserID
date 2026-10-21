@@ -189,6 +189,36 @@ A anonimização do EraserID utiliza detecção por Regex (padrões fixos) e spa
 
 ---
 
+## 8. Tarja Antes do Envio ao MinerU
+
+### Descrição
+
+O PDF é tarjado no computador antes do envio (DECISION-015). A tarja cobre
+apenas os dados que o anonimizador detecta no texto do PDF.
+
+### Exemplos
+
+- Nome sem rótulo processual e fora da qualificação das partes
+- Número de inscrição na OAB (ainda não detectado)
+- Nome de empresa que contém nome de pessoa
+- Assinatura manuscrita, carimbo ou foto (imagens pequenas não são tarjadas)
+- Texto desenhado como vetor, sem camada de texto
+
+### Comportamento Esperado
+
+- Dado não detectado é enviado ao MinerU
+- PDF com página digitalizada ou imagem grande é recusado
+- Outros formatos são convertidos localmente, sem envio
+- Placeholder pequeno demais para a área tarjada pode sair ilegível
+
+### Solução Necessária
+
+- Melhorar a detecção de nomes por regras (qualificação, propagação, lista de nomes)
+- Tela de revisão antes do envio
+- OCR local para PDFs digitalizados
+
+---
+
 ## Resumo das Limitações
 
 | Limitação | Severidade | Solução |

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 STAGE_LABELS = {
+    "redacting": "Protegendo dados pessoais...",
     "uploading": "Enviando documento...",
     "processing": "Processando na API MinerU...",
     "downloading": "Baixando resultado...",
@@ -55,11 +56,12 @@ class ProcessingWorker(QThread):
 
     def _run_markdown(self) -> None:
         from src.engines.mineru_engine import MinerUEngine
+        from src.document_pipeline.anonymize import restore_placeholders
         from src.document_pipeline.normalize import normalize_markdown
 
         engine = MinerUEngine(progress_callback=self._progress_callback)
         result = engine.convert(self._file_path)
-        normalized = normalize_markdown(result.content)
+        normalized = restore_placeholders(normalize_markdown(result.content), result.mapping)
 
         self._output_dir.mkdir(parents=True, exist_ok=True)
         md_path = self._output_dir / f"{self._file_path.stem}.md"

@@ -516,6 +516,7 @@ class MainWindow(QWidget):
         self._processing_card.set_time(elapsed)
 
         stage_map = {
+            "redacting": "Protegendo dados pessoais...",
             "converting": "Convertendo com MinerU...",
             "uploading": "Enviando documento...",
             "processing": "Processando páginas...",
@@ -618,6 +619,9 @@ class MainWindow(QWidget):
             self._worker = None
 
     def _translate_error(self, msg):
+        if msg.startswith("Proteção de dados:"):
+            # Bloqueio da tarja: a mensagem já é explicativa e não contém dados pessoais.
+            return msg
         mappings = {
             "Documento vazio ou sem conteúdo extraído": "Documento sem texto detectável",
             "Documento com pouco texto extraído": "Documento com pouco texto extraído",

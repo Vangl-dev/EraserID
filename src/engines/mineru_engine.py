@@ -5,7 +5,9 @@ from __future__ import annotations
 import logging
 import os
 import subprocess
+import tempfile
 import time
+import uuid
 import zipfile
 from enum import Enum
 from io import BytesIO
@@ -13,10 +15,12 @@ from pathlib import Path
 from typing import Callable, Optional
 from urllib.parse import urlparse
 
+import fitz
 import requests
 from dotenv import load_dotenv
 
 from src.core.models.document import ConversionMetrics, DocumentResult
+from src.document_pipeline.redact import redact_pdf
 
 logger = logging.getLogger("eraserid.mineru")
 
@@ -53,6 +57,9 @@ class MinerUClient:
 
     A chave é lida apenas de MINERU_API_KEY e nunca é incluída em logs.
     Sem chave, a Agent API é usada com OCR em português habilitado.
+
+    O cliente envia o arquivo que recebe. Use ``MinerUEngine``, que tarja os
+    dados pessoais localmente antes do envio.
     """
 
     VALID_FORMATS = frozenset({
@@ -163,15 +170,17 @@ class MinerUClient:
         return data
 
     def _request_upload_url(self, file_path: Path, page_range: str | None = None) -> tuple[str, str]:
+        # O nome do arquivo costuma conter nome de cliente ou número de processo.
+        upload_name = f"{uuid.uuid4().hex}{file_path.suffix.lower()}"
         if self._mode == APIMode.STANDARD:
-            file_data: dict[str, str] = {"name": file_path.name}
+            file_data: dict[str, str] = {"name": upload_name}
             if page_range:
                 file_data["page_ranges"] = page_range
             endpoint = f"{self._api_url}/api/v4/file-urls/batch"
             payload = {"files": [file_data], "model_version": "vlm"}
         else:
             endpoint = f"{self._agent_base_url()}/api/v1/agent/parse/file"
-            payload = {"file_name": file_path.name, "language": "pt", "is_ocr": True,
+            payload = {"file_name": upload_name, "language": "pt", "is_ocr": True,
                        "enable_table": True, "enable_formula": True}
             if page_range:
                 payload["page_range"] = page_range
@@ -339,19 +348,28 @@ class MinerUClient:
 
         MinerU limita solicitações a faixas de páginas, mas não devolve
         fronteiras de página estáveis no Markdown. Para preservar a origem de
-        cada trecho, cada página é solicitada individualmente; os grupos de no
-        máximo ``PAGE_LIMIT`` páginas continuam sendo reportados como faixas.
+        cada trecho, cada página é enviada individualmente, como um PDF de uma
+        página só (o documento inteiro não é reenviado a cada página); os grupos
+        de no máximo ``PAGE_LIMIT`` páginas continuam sendo reportados como faixas.
         """
         total_pages = self._page_count(file_path)
         ranges = [f"{start}-{min(start + self.PAGE_LIMIT - 1, total_pages)}"
                   for start in range(1, total_pages + 1, self.PAGE_LIMIT)]
         parts = []
-        for index, chunk_range in enumerate(ranges, 1):
-            start, end = (int(value) for value in chunk_range.split("-", 1))
-            self._emit("chunk", current=index, total=len(ranges), page_range=chunk_range)
-            for page in range(start, end + 1):
-                page_range = f"{page}-{page}"
-                parts.append(f"<!-- PAGE:{page} -->\n\n{self._convert_range(file_path, page_range)}")
+        with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir, \
+                fitz.open(file_path) as source:
+            for index, chunk_range in enumerate(ranges, 1):
+                start, end = (int(value) for value in chunk_range.split("-", 1))
+                self._emit("chunk", current=index, total=len(ranges), page_range=chunk_range)
+                for page in range(start, end + 1):
+                    page_file = Path(workdir) / f"{uuid.uuid4().hex}.pdf"
+                    with fitz.open() as single:
+                        single.insert_pdf(source, from_page=page - 1, to_page=page - 1)
+                        single.save(page_file, garbage=4, deflate=True)
+                    try:
+                        parts.append(f"<!-- PAGE:{page} -->\n\n{self._convert_range(page_file)}")
+                    finally:
+                        page_file.unlink(missing_ok=True)
         return "\n\n---\n\n".join(parts)
 
     def convert(self, file_path: Path) -> str:
@@ -369,7 +387,12 @@ class MinerUClient:
 
 
 class MinerUEngine:
-    """Adaptador MinerU para o modelo ``DocumentResult`` do aplicativo."""
+    """Adaptador MinerU para o modelo ``DocumentResult`` do aplicativo.
+
+    Antes de qualquer envio, o PDF é tarjado localmente (``redact_pdf``): o
+    MinerU recebe apenas a cópia sem dados pessoais. O ``mapping`` do resultado
+    (original -> placeholder) contém dados pessoais e fica só no computador.
+    """
 
     def __init__(self, **client_options) -> None:
         self._client_options = client_options
@@ -380,18 +403,27 @@ class MinerUEngine:
 
     @property
     def supported_formats(self) -> set[str]:
-        return set(MinerUClient.VALID_FORMATS)
+        # Apenas PDF digital pode ser tarjado antes do envio.
+        return {".pdf"}
 
     def can_convert(self, file_path: Path) -> bool:
         return file_path.suffix.lower() in self.supported_formats
 
     def convert(self, file_path: Path) -> DocumentResult:
+        if not file_path.is_file():
+            raise FileNotFoundError(f"Arquivo não encontrado: {file_path}")
         started = time.monotonic()
-        content = MinerUClient(**self._client_options).convert(file_path)
+        progress = self._client_options.get("progress_callback")
+        if progress:
+            progress("redacting", {})
+        with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir:
+            redaction = redact_pdf(file_path, Path(workdir) / f"{uuid.uuid4().hex}.pdf")
+            content = MinerUClient(**self._client_options).convert(redaction.pdf_path)
         pages = content.count("<!-- PAGE:") or 1
         return DocumentResult(
-            original_path=file_path, content=content,
-            metadata={"connector": self.name, "ocr_language": "pt", "ocr_enabled": True},
+            original_path=file_path, content=content, mapping=redaction.mapping,
+            metadata={"connector": self.name, "ocr_language": "pt", "ocr_enabled": True,
+                      "redaction": redaction.summary()},
             metrics=ConversionMetrics(pages_detected=pages, pages_processed=pages,
                 characters_extracted=len(content), lines=content.count("\n") + 1,
                 words=len(content.split()), processing_time=time.monotonic() - started,

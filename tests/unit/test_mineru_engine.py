@@ -1,6 +1,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import fitz
 import pytest
 import requests
 
@@ -46,26 +47,55 @@ def test_standard_upload_uses_bearer_header_and_page_ranges():
     assert client._session.request.call_args.kwargs["json"]["files"][0]["page_ranges"] == "21-40"
 
 
-def test_large_pdf_has_one_marker_per_page_and_reports_outer_ranges(monkeypatch):
+def _multi_page_pdf(path: Path, pages: int) -> Path:
+    with fitz.open() as doc:
+        for number in range(1, pages + 1):
+            doc.new_page().insert_text((72, 72), f"Página {number}")
+        doc.save(path)
+    return path
+
+
+def test_large_pdf_has_one_marker_per_page_and_reports_outer_ranges(monkeypatch, tmp_path):
     events = []
+    uploaded = []
     client = MinerUClient(api_key="test", progress_callback=lambda stage, data: events.append((stage, data)))
     monkeypatch.setattr(client, "_page_count", lambda _: 41)
-    monkeypatch.setattr(client, "_convert_range", lambda _, page_range: f"conteúdo {page_range}")
 
-    result = client._convert_paginated_pdf(SAMPLE_PDF)
+    def fake_convert_range(page_file, page_range=None):
+        with fitz.open(page_file) as doc:
+            uploaded.append((doc.page_count, doc[0].get_text().strip(), page_range))
+        return "conteúdo"
+
+    monkeypatch.setattr(client, "_convert_range", fake_convert_range)
+
+    result = client._convert_paginated_pdf(_multi_page_pdf(tmp_path / "grande.pdf", 41))
 
     assert [f"<!-- PAGE:{page} -->" for page in range(1, 42)] == [
         line for line in result.splitlines() if line.startswith("<!-- PAGE:")
     ]
     assert [data["page_range"] for stage, data in events if stage == "chunk"] == ["1-20", "21-40", "41-41"]
+    # Cada envio é um PDF de uma página só, na ordem certa: o documento inteiro nunca é reenviado.
+    assert uploaded == [(1, f"Página {page}", None) for page in range(1, 42)]
 
 
-def test_engine_accepts_official_mineru_formats():
+def test_upload_name_never_reveals_original_file_name():
+    client = MinerUClient(api_key="", api_url="https://mineru.net/api/v4")
+    client._session = MagicMock()
+    client._session.request.return_value = _api_response({"task_id": "t", "file_url": "https://upload.test/f"})
+
+    client._request_upload_url(Path("Processo Mariana Souza 123.pdf"))
+
+    sent_name = client._session.request.call_args.kwargs["json"]["file_name"]
+    assert "Mariana" not in sent_name
+    assert sent_name.endswith(".pdf")
+
+
+def test_engine_accepts_only_pdf_because_only_pdf_can_be_redacted():
     engine = MinerUEngine()
 
     assert engine.can_convert(Path("documento.pdf"))
-    assert engine.can_convert(Path("documento.docx"))
-    assert engine.can_convert(Path("imagem.png"))
+    assert not engine.can_convert(Path("documento.docx"))
+    assert not engine.can_convert(Path("imagem.png"))
     assert not engine.can_convert(Path("documento.odt"))
 
 

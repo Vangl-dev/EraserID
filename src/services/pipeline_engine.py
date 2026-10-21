@@ -98,9 +98,11 @@ class PipelineEngine:
         """Orquestra a única pipeline MinerU oficial.
 
         As regras permanecem nos módulos especializados; este método apenas
-        executa convert → normalize → anonymize → validate → export.
+        executa redact → convert → normalize → anonymize → validate → export.
+        A tarja local acontece dentro do MinerUEngine, antes do envio; aqui a
+        anonimização é uma segunda camada sobre o Markdown devolvido.
         """
-        from src.document_pipeline.anonymize import anonymize_markdown
+        from src.document_pipeline.anonymize import anonymize_markdown, restore_placeholders
         from src.document_pipeline.normalize import normalize_markdown
         from src.document_pipeline.validate import save_validation_report, validate_markdown
 
@@ -122,7 +124,7 @@ class PipelineEngine:
                           source="PipelineEngine")
         if progress:
             progress("anonymization", {})
-        anon = anonymize_markdown(normalized_content)
+        anon = anonymize_markdown(normalized_content, mapping=converted.mapping)
         state = (AnonymizationState.PROCESSED_WITH_CHANGES if anon.stats.get("total", 0)
                  else AnonymizationState.PROCESSED_NO_CHANGES)
         result = DocumentResult(
@@ -141,7 +143,9 @@ class PipelineEngine:
         output_dir = Path(config.get("output_path") or file_path.parent)
         output_dir.mkdir(parents=True, exist_ok=True)
         if config.get("exports", {}).get("markdown", True):
-            (output_dir / f"{file_path.stem}.md").write_text(normalized_content, encoding="utf-8")
+            # Markdown original: dados restaurados localmente a partir do mapeamento.
+            original_content = restore_placeholders(normalized_content, converted.mapping)
+            (output_dir / f"{file_path.stem}.md").write_text(original_content, encoding="utf-8")
         if config.get("exports", {}).get("anonymized", True):
             (output_dir / f"{file_path.stem}_anon.md").write_text(anon.content, encoding="utf-8")
         validation_path = output_dir / f"{file_path.stem}_validation.json"

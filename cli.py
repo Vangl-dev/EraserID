@@ -86,18 +86,22 @@ def _print_result(file_path: Path, output_dir: Path, mode: str) -> None:
 
 def _process_markdown(file_path: Path, output_dir: Path) -> None:
     from src.engines.mineru_engine import MinerUEngine
+    from src.document_pipeline.anonymize import restore_placeholders
     from src.document_pipeline.normalize import normalize_markdown
 
     engine = MinerUEngine()
     if not engine.can_convert(file_path):
-        raise ValueError(f"Formato não suportado: {file_path.suffix}")
+        raise ValueError(
+            f"Formato não suportado: {file_path.suffix}. "
+            "Apenas PDF digital pode ser tarjado antes do envio ao MinerU."
+        )
 
     print(f"Processando: {file_path.name}")
     print("Motor: MinerU")
     print("Modo: markdown")
 
     result = engine.convert(file_path)
-    normalized = normalize_markdown(result.content)
+    normalized = restore_placeholders(normalize_markdown(result.content), result.mapping)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     md_path = output_dir / f"{file_path.stem}.md"

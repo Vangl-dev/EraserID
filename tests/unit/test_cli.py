@@ -59,6 +59,7 @@ class TestCLIRun:
 
         mock_result = MagicMock()
         mock_result.content = "# Hello\n\nWorld"
+        mock_result.mapping = None
 
         with patch("src.engines.mineru_engine.MinerUEngine") as MockEngine, \
              patch("src.document_pipeline.normalize.normalize_markdown", return_value="# Hello\n\nWorld") as mock_norm:

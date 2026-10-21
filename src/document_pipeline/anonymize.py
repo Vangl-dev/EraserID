@@ -65,11 +65,26 @@ class Anonymizer:
         r"DOCUMENTO\s+ASSINADO\s+DIGITALMENTE[^\n]*",
     ]
 
-    def __init__(self) -> None:
-        """Inicializa o anonimizador."""
+    def __init__(self, mapping: Optional[dict[str, str]] = None) -> None:
+        """Inicializa o anonimizador.
+
+        Args:
+            mapping: Substituições já feitas (original -> placeholder), por
+                exemplo pela tarja do PDF. A numeração continua a partir delas.
+        """
         self._counters: dict[str, int] = {}
-        self._mapping: dict[str, str] = {}
+        self._mapping: dict[str, str] = dict(mapping or {})
         self._protected_ranges: list[tuple[int, int]] = []
+        for placeholder in self._mapping.values():
+            match = re.fullmatch(r"\[([A-Z]+)_(\d+)\]", placeholder)
+            if match:
+                prefix, number = match.group(1), int(match.group(2))
+                self._counters[prefix] = max(self._counters.get(prefix, 0), number)
+
+    @property
+    def mapping(self) -> dict[str, str]:
+        """Substituições feitas até agora (original -> placeholder)."""
+        return dict(self._mapping)
 
     def _get_counter(self, prefix: str) -> int:
         """Retorna e incrementa o contador para um tipo de placeholder."""
@@ -329,14 +344,39 @@ class Anonymizer:
         )
 
 
-def anonymize_markdown(text: str) -> AnonymizationResult:
+def anonymize_markdown(
+    text: str, mapping: Optional[dict[str, str]] = None
+) -> AnonymizationResult:
     """Função de conveniência para anonimizar Markdown.
 
     Args:
         text: Conteúdo Markdown a anonimizar.
+        mapping: Substituições já feitas (original -> placeholder), mantidas
+            e continuadas nesta passada.
 
     Returns:
         AnonymizationResult com o texto anonimizado e estatísticas.
     """
-    anonymizer = Anonymizer()
+    anonymizer = Anonymizer(mapping)
     return anonymizer.anonymize(text)
+
+
+def restore_placeholders(text: str, mapping: Optional[dict[str, str]]) -> str:
+    """Troca os placeholders de volta pelos dados originais (uso local).
+
+    Nomes voltam na forma canônica em maiúsculas usada no mapeamento.
+    """
+    if not mapping:
+        return text
+    by_placeholder = {placeholder: original for original, placeholder in mapping.items()}
+    # Um original pode conter outro placeholder (ex.: endereço com [CEP_001]).
+    for _ in range(3):
+        restored = re.sub(
+            r"\[[A-Z]+_\d+\]",
+            lambda match: by_placeholder.get(match.group(0), match.group(0)),
+            text,
+        )
+        if restored == text:
+            break
+        text = restored
+    return text
