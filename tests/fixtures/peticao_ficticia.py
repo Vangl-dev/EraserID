@@ -23,6 +23,7 @@ PRESERVAR = [
     "art. 389 do Código Civil", "Lei nº 10.406/2002", "R$ 48.750,00",
     "contrato de fornecimento de mercadorias", "deixou de pagar as parcelas",
     "EXCELENTÍSSIMO SENHOR DOUTOR JUIZ DE DIREITO", "DEMONSTRATIVO DO DÉBITO",
+    "1012345-67.2025.8.26.0100",  # número do processo (DECISION-016)
 ]
 
 CSS = """

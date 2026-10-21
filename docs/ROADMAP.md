@@ -15,10 +15,6 @@ por IA. O MinerU é a única IA do fluxo e recebe apenas o PDF tarjado
 | 7 | PDF digitalizado: OCR local (Tesseract) só para localizar os dados | — | 3–5 dias | |
 | 8 | DOCX tarjado direto no XML, sem LibreOffice | SEC-010 | 2–3 dias | |
 
-## Decisões pendentes
-
-- **ANON-002:** anonimizar ou não o número do processo CNJ.
-
 ## Antes de cada etapa
 
 - Rodar `pytest tests/unit tests/integration tests/regression`.

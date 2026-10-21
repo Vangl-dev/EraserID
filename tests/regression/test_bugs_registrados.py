@@ -194,7 +194,7 @@ def test_registro_lista_todos_os_ids_testados_aqui():
     """Todo ID usado nesta suíte precisa existir em docs/BUGS.md."""
     registry = (Path(__file__).parents[2] / "docs" / "BUGS.md").read_text(encoding="utf-8")
     for bug_id in ("SEC-003", "SEC-004", "SEC-007", "ANON-001", "ANON-003",
-                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004"):
+                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002"):
         assert f"**{bug_id}**" in registry, bug_id
 
 
@@ -273,3 +273,12 @@ def test_obs_7_titulos_juridicos_em_maiusculas_nao_viram_pessoa(titulo):
 ])
 def test_obs_7_nomes_em_maiusculas_continuam_anonimizados(texto, nome):
     assert nome not in anonymize_markdown(texto).content
+
+
+@pytest.mark.parametrize("texto", [
+    "Processo nº 1012345-67.2025.8.26.0100",
+    "nos autos do processo 0001234-56.2024.5.02.0609, em trâmite",
+])
+def test_anon_002_numero_do_processo_e_preservado(texto):
+    """DECISION-016: número de processo não é dado pessoal e fica no texto."""
+    assert anonymize_markdown(texto).content == texto

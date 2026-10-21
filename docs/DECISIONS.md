@@ -379,6 +379,26 @@ julgamento sobre o documento, e sim a impossibilidade técnica de tarjá-lo.
 - PDFs digitalizados ficam indisponíveis até existir OCR local
 - A proteção depende da detecção: dado não detectado não é tarjado
 
+### DECISION-016: Número de processo não é anonimizado
+
+**Status:** Aceita
+**Data:** 2026-10-21
+**Autor:** VanglDev
+
+#### Contexto
+A v1 anonimizava o número do processo (CNJ); o caminho oficial o preserva
+(`PROTECTED_PATTERNS` em `anonymize.py`). Era preciso escolher um comportamento.
+
+#### Decisão
+O número do processo não é tratado como dado pessoal e permanece no Markdown e
+no PDF enviado. Processos são públicos por padrão, e o número é necessário para
+a análise e para localizar o processo.
+
+#### Consequências
+- O número do processo aparece no texto entregue à IA
+- Teste de não regressão: `tests/regression/…::test_anon_002_*` e a petição
+  fictícia de ponta a ponta
+
 ---
 
 ## Decisões Recentes
@@ -400,6 +420,7 @@ julgamento sobre o documento, e sim a impossibilidade técnica de tarjá-lo.
 | 2026-07-07 | DECISION-013 | Aceita | Princípio de Autonomia do Usuário |
 | 2026-07-07 | DECISION-014 | Registrada | PDF Layout Preserving Anonymization |
 | 2026-10-20 | DECISION-015 | Aceita | Tarja local obrigatória antes do MinerU |
+| 2026-10-21 | DECISION-016 | Aceita | Número de processo não é anonimizado |
 
 ## Referências
 

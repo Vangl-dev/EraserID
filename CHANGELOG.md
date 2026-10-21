@@ -44,6 +44,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - `_validation.json` não grava mais o dado pessoal em claro (OBS-1); a validação verifica todas as linhas e reconhece OAB (OBS-3)
 - Download do Markdown sem charset não quebra mais e preserva os acentos (OBS-5)
 - Teste de ponta a ponta com petição fictícia completa
+- Número de processo mantido no texto, com teste (DECISION-016)
 
 ### Organização
 
