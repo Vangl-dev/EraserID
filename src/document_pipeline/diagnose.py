@@ -100,7 +100,9 @@ def diagnose_pdf(source: Path) -> dict:
                         text, at = hit
                         size = len(R._normalize(value))
                         page = original[number]
-                        index = R._PageWords.build(page, done["ocr_words"].get(number))
+                        index = R._PageWords.build(page)
+                        ocr_words = done["ocr_words"].get(number)
+                        ocr_index = R._PageWords.build(page, ocr_words) if ocr_words is not None else None
                         token = value.split()[0]
                         leaks.append({
                             "type": R._placeholder_type(marker),
@@ -110,8 +112,11 @@ def diagnose_pdf(source: Path) -> dict:
                             "value_shape": mask(value),
                             "context": mask(text[max(0, at - CONTEXT_CHARS):at + size + CONTEXT_CHARS]),
                             "word_hits": len(R._find_word_hits(index, value)),
-                            "search_hits": 0 if number in ocr_pages else len(page.search_for(value)),
+                            "ocr_word_hits": (len(R._find_word_hits(ocr_index, value))
+                                              if ocr_index is not None else None),
+                            "search_hits": len(page.search_for(value)),
                             "words_near": _words_near(index, token),
+                            "ocr_words_near": _words_near(ocr_index, token) if ocr_index else [],
                             "fonts": _fonts(final[number], token),
                         })
             rotated = [page.number + 1 for page in original if page.rotation]

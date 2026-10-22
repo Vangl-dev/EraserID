@@ -35,6 +35,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Correções do teste real (REAL-1)
+
+- Números de documento (CPF, CNPJ, RG, CEP, telefone, conta) não são mais detectados dentro de códigos maiores: protocolo do e-SAJ e número do processo sem pontuação deixavam de bloquear o envio
+- Número do processo preservado também sem pontuação (20 dígitos) e com espaços inseridos pelo OCR
+- Páginas com texto digital e imagem grande (timbre): a tarja usa o texto digital (posição exata) e o OCR juntos
+
 ### Diagnóstico
 
 - `python cli.py --diagnostico ARQUIVO.pdf`: quando a conferência bloqueia o envio, explica por que cada dado não foi tarjado (página, trecho mascarado, fonte, tipo de texto, resultado da busca), sem mostrar dados pessoais

@@ -149,8 +149,9 @@ def _detection_text(pages: list, ocr_words: dict) -> str:
     blocks = []
     for page in pages:
         if page.number in ocr_words:
+            # Página com imagem: o OCR lê o que está na imagem; o texto digital, se
+            # houver, entra também (abaixo), porque é exato (REAL-1).
             blocks += [_clean_ocr(text) for text in ocr_paragraphs(ocr_words[page.number])]
-            continue
         for block in page.get_text("blocks"):
             if block[6] == 0:  # bloco de texto
                 blocks.append(" ".join(_join_broken_lines(block[4]).split()))
@@ -293,18 +294,22 @@ def _covered(rect: fitz.Rect, existing: list[fitz.Rect]) -> bool:
 def _mark_page(page: fitz.Page, values: list[tuple[str, str]], ocr_words=None) -> list:
     """Marca as tarjas de uma página, na ordem recebida (mais longos primeiro).
 
+    Na página com imagem, procura no texto digital (posição exata das letras) e
+    nas palavras do OCR (o que está só na imagem).
+
     Returns:
         Os placeholders a escrever: [(retângulo, placeholder)].
     """
-    index = _PageWords.build(page, ocr_words)
+    digital = _PageWords.build(page)
+    sources = [digital] + ([_PageWords.build(page, ocr_words)] if ocr_words is not None else [])
     marked: list[fitz.Rect] = []
     markers = []
     for value, marker in values:
         hits = [_hit_rects(index, hit, offset, value)
-                for hit, offset in _find_word_hits(index, value)]
-        if not hits and ocr_words is None and _normalize(value) in index.normalized:
+                for index in sources for hit, offset in _find_word_hits(index, value)]
+        if _normalize(value) in digital.normalized and not _find_word_hits(digital, value):
             # Alternativa: busca direta (ex.: palavras hifenizadas de outra forma).
-            hits = [[quad.rect] for quad in page.search_for(value, quads=True)]
+            hits += [[quad.rect] for quad in page.search_for(value, quads=True)]
         for rects in hits:
             rects = [rect for rect in rects if not _covered(rect, marked)]
             if not rects:

@@ -19,7 +19,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-from src.document_pipeline.anonymize import ADDRESS_PATTERN
+from src.document_pipeline.anonymize import (
+    ADDRESS_PATTERN,
+    CEP_PATTERN,
+    CNPJ_PATTERN,
+    CONTA_PATTERN,
+    CPF_PATTERN,
+    PHONE_PATTERNS,
+    RG_PATTERN,
+)
 from src.document_pipeline.utils import logger
 
 
@@ -66,14 +74,14 @@ class MarkdownValidator:
     """Validador de Markdown para a pipeline EraserID."""
 
     SENSITIVE_PATTERNS = {
-        "cpf": r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}",
-        "cnpj": r"\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}",
-        "rg": r"(?<!\d)\d{1,2}\.?\d{3}\.?\d{3}-?[\dXx](?!\d)",
+        "cpf": CPF_PATTERN,
+        "cnpj": CNPJ_PATTERN,
+        "rg": RG_PATTERN,
         "email": r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}",
         "oab": r"\bOAB\s*[/\-]?\s*[A-Z]{2}\b[ \t,:]*(?:n[º°o.]*)?[ \t]*(?:\d{1,3}(?:\.\d{3})+|\d{3,6})",
-        "phone": r"\(\d{2}\)\s*\d{4,5}-?\d{4}",
-        "cep": r"\d{5}-?\d{3}",
-        "conta": r"(?<!\d)\d{5,9}-\d{1,2}(?!\d)(?!\.\d)",
+        "phone": PHONE_PATTERNS[0],
+        "cep": CEP_PATTERN,
+        "conta": CONTA_PATTERN,
         "endereco": ADDRESS_PATTERN.pattern,
     }
 

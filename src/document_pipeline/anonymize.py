@@ -115,6 +115,20 @@ COMPANY_PATTERN = re.compile(
 )
 
 
+# Fronteira dos números de documento: não podem estar grudados em letra ou dígito
+# ASCII. Sem isso, 11 dígitos dentro de um protocolo ("WJMJ12345678901") ou do
+# número do processo sem pontuação viravam CPF (REAL-1). "nº123..." continua valendo.
+NUM_START = r"(?<![0-9A-Za-z])"
+NUM_END = r"(?![0-9A-Za-z])"
+CPF_PATTERN = NUM_START + r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}" + NUM_END
+CNPJ_PATTERN = NUM_START + r"\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}" + NUM_END
+RG_PATTERN = NUM_START + r"\d{1,2}\.?\d{3}\.?\d{3}-?[\dXx]" + NUM_END
+CEP_PATTERN = NUM_START + r"\d{5}-?\d{3}" + NUM_END
+CONTA_PATTERN = NUM_START + r"\d{5,9}-\d{1,2}" + NUM_END + r"(?!\.\d)"
+PHONE_PATTERNS = [NUM_START + p + NUM_END for p in (
+    r"\(\d{2}\)\s*\d{4,5}-?\d{4}", r"\d{2}\s*\d{4,5}-?\d{4}", r"\d{4,5}-\d{4}")]
+
+
 class AnonymizationError(Exception):
     """Erro durante a anonimização."""
 
@@ -147,6 +161,9 @@ class Anonymizer:
         r"processo\s+nº?\s*[\d.-]+",
         r"Processo\s+nº?\s*[\d.-]+",
         r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}",
+        # Número de processo com espaços inseridos pelo OCR ou sem pontuação (DECISION-016).
+        r"\d{7}\s*-\s*\d{2}\s*\.\s*\d{4}\s*\.\s*\d\s*\.\s*\d{2}\s*\.\s*\d{4}",
+        r"(?<!\d)\d{20}(?!\d)",
         r"TRIBUNAL\s+DE\s+JUSTIÇA\s+DO\s+ESTADO\s+DE\s+SÃO\s+PAULO",
         r"COMARCA\s+DE\s+SÃO\s+PAULO",
         r"FORO\s+REGIONAL[^\n]*",
@@ -256,7 +273,7 @@ class Anonymizer:
 
     def _anonymize_cpf(self, text: str) -> str:
         """Anonimiza CPFs."""
-        pattern = r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}"
+        pattern = CPF_PATTERN
 
         def replace(match: re.Match) -> str:
             if self._is_in_protected_range(match.start()):
@@ -267,7 +284,7 @@ class Anonymizer:
 
     def _anonymize_cnpj(self, text: str) -> str:
         """Anonimiza CNPJs."""
-        pattern = r"\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}"
+        pattern = CNPJ_PATTERN
 
         def replace(match: re.Match) -> str:
             if self._is_in_protected_range(match.start()):
@@ -278,7 +295,7 @@ class Anonymizer:
 
     def _anonymize_rg(self, text: str) -> str:
         """Anonimiza RGs (exclui números de processo)."""
-        pattern = r"(?<!\d)\d{1,2}\.?\d{3}\.?\d{3}-?[\dXx](?!\d)"
+        pattern = RG_PATTERN
 
         def replace(match: re.Match) -> str:
             if self._is_in_protected_range(match.start()):
@@ -292,11 +309,7 @@ class Anonymizer:
 
     def _anonymize_phone(self, text: str) -> str:
         """Anonimiza telefones."""
-        patterns = [
-            r"\(\d{2}\)\s*\d{4,5}-?\d{4}",
-            r"\d{2}\s*\d{4,5}-?\d{4}",
-            r"\d{4,5}-\d{4}",
-        ]
+        patterns = PHONE_PATTERNS
 
         combined = "|".join(f"({p})" for p in patterns)
 
@@ -323,7 +336,7 @@ class Anonymizer:
 
     def _anonymize_cep(self, text: str) -> str:
         """Anonimiza CEPs."""
-        pattern = r"\d{5}-?\d{3}"
+        pattern = CEP_PATTERN
 
         def replace(match: re.Match) -> str:
             if self._is_in_protected_range(match.start()):
@@ -334,7 +347,7 @@ class Anonymizer:
 
     def _anonymize_conta(self, text: str) -> str:
         """Anonimiza números de contas bancárias (formato: dígitos-hífen-dígitos)."""
-        pattern = r"(?<!\d)\d{5,9}-\d{1,2}(?!\d)(?!\.\d)"
+        pattern = CONTA_PATTERN
 
         def replace(match: re.Match) -> str:
             if self._is_in_protected_range(match.start()):

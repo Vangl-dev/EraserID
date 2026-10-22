@@ -6,6 +6,7 @@ corrigir, remova o marcador ``xfail`` e atualize o status em docs/BUGS.md.
 """
 
 import io
+import shutil
 import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -559,3 +560,64 @@ def test_mapa_gravado_pelo_pipeline_restaura_o_anonimizado(tmp_path, monkeypatch
     restored = restore_ai_answer(anon, load_mapping(tmp_path / "peticao_mapa.yml"))
     assert "Mariana Souza Ferreira" in restored and "Roberto Alves Camargo" in restored
     assert "123.456.789-09" in restored
+
+
+# --- REAL-1: petição do e-SAJ bloqueada pela conferência ------------------------
+
+
+ESAJ_RODAPE = ("Este documento é cópia do original, assinado digitalmente por HELENA DUARTE RIBEIRO, "
+               "protocolado em 12/03/2025 às 14:35 , sob o número WJMJ12345678901 . Para conferir o "
+               "original, acesse o site https://esaj.tjsp.jus.br/pastadigital/pg/abrirConferenciaDocumento.do, "
+               "informe o processo 7654321-00.2025.8.26.0100 e código 1A2B3C4D.")
+
+
+def _esaj_pdf(path: Path) -> Path:
+    """Petição fictícia no formato do e-SAJ: timbre (imagem grande) + texto digital + rodapé."""
+    with fitz.open() as doc:
+        for number in range(2):
+            page = doc.new_page()
+            timbre = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 60, 80), False)
+            timbre.set_rect(timbre.irect, (250, 250, 245))  # fundo claro, quase branco
+            page.insert_image(page.rect, pixmap=timbre)
+            page.insert_textbox(fitz.Rect(72, 72, 520, 600), (
+                f"Página {number + 1}. Requerente: MARIANA SOUZA FERREIRA, brasileira, casada, "
+                "portadora do RG 23.456.789-1 e inscrita no CPF sob o nº 123.456.789-09, nos autos "
+                "(fls. 12 - ID: 76543210020258260100 nº 7654321-00.2025.8.26.0100), requer a "
+                "procedência do pedido nos termos do art. 389 do Código Civil."), fontname="helv", fontsize=12)
+            page.insert_textbox(fitz.Rect(30, 760, 565, 820), ESAJ_RODAPE, fontname="helv", fontsize=8.5)
+        doc.save(path)
+    return path
+
+
+@pytest.mark.parametrize("texto", [
+    "sob o número WJMJ12345678901 . Para conferir",
+    "(fls. 12 - ID: 76543210020258260100 nº",
+    "código de barras 23793381286000000000000000000000000000000000",
+])
+def test_real_1_numero_dentro_de_codigo_maior_nao_e_cpf_nem_rg(texto):
+    assert anonymize_markdown(texto).content == texto
+
+
+def test_real_1_cpf_e_rg_de_verdade_continuam_detectados():
+    content = anonymize_markdown("CPF nº123.456.789-09, CPF 12345678909, RG: 23.456.789-1.").content
+
+    assert "123.456.789-09" not in content and "12345678909" not in content
+    assert "23.456.789-1" not in content
+
+
+@pytest.mark.parametrize("processo", ["7654321-00.2025.8.26.0100", "7654321-00.2025.8.26 .0100",
+                                      "76543210020258260100"])
+def test_real_1_numero_de_processo_e_preservado_em_todas_as_formas(processo):
+    texto = f"autos do processo {processo}, em trâmite"
+    assert anonymize_markdown(texto).content == texto
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract não instalado")
+def test_real_1_peticao_esaj_com_timbre_e_tarjada_sem_bloqueio(tmp_path):
+    result = redact_pdf(_esaj_pdf(tmp_path / "esaj.pdf"), tmp_path / "tarjado.pdf")
+
+    final = _text(result.pdf_path)
+    for dado in ("MARIANA", "FERREIRA", "HELENA", "RIBEIRO", "123.456.789-09", "23.456.789-1"):
+        assert dado not in final, dado
+    for publico in ("WJMJ12345678901", "7654321-00.2025.8.26.0100", "76543210020258260100"):
+        assert publico in final, publico  # protocolo e processo ficam
