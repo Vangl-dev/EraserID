@@ -59,6 +59,8 @@ class RedactionResult:
     pages: int = 0
     redactions: int = 0
     missing_placeholders: int = 0
+    manual_areas: int = 0
+    image_pages: list[int] = field(default_factory=list)  # 1-based
 
     def summary(self) -> dict:
         """Resumo sem dados pessoais, seguro para metadados e logs."""
@@ -68,6 +70,7 @@ class RedactionResult:
             "detected": len(self.mapping),
             "redactions": self.redactions,
             "missing_placeholders": self.missing_placeholders,
+            "manual_areas": self.manual_areas,
             "by_type": dict(sorted(by_type.items())),
         }
 
@@ -282,10 +285,11 @@ def _mark_page(page: fitz.Page, values: list[tuple[str, str]]) -> list:
     return markers
 
 
-def _redact_pages(doc: fitz.Document, mapping: dict[str, str]) -> int:
+def _redact_pages(doc: fitz.Document, mapping: dict[str, str], manual_areas=()) -> int:
     """Tarja página a página (cada página é liberada antes da próxima).
 
     Valores mais longos primeiro: o nome completo é tarjado antes do parcial.
+    Áreas desenhadas na revisão viram ``[OCULTO_n]`` (texto e imagem removidos).
 
     Returns:
         Quantidade de ocorrências tarjadas.
@@ -296,8 +300,15 @@ def _redact_pages(doc: fitz.Document, mapping: dict[str, str]) -> int:
         for value in _search_values(original)
     ]
     total = 0
+    hidden = 0
     for page in doc:
         markers = _mark_page(page, values)
+        for area in manual_areas:
+            if area.page == page.number:
+                hidden += 1
+                rect = fitz.Rect(area.rect) & page.rect
+                page.add_redact_annot(rect, fill=(1, 1, 1))
+                markers.append((rect, f"[OCULTO_{hidden:03d}]"))
         page.apply_redactions(
             images=fitz.PDF_REDACT_IMAGE_PIXELS,
             graphics=fitz.PDF_REDACT_LINE_ART_NONE,  # preserva bordas de tabelas
@@ -365,8 +376,11 @@ def verify_redaction(pdf_path: Path, mapping: dict[str, str]) -> tuple[list[str]
     return leaks, missing
 
 
-def redact_pdf(source: Path, destination: Path) -> RedactionResult:
+def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=()) -> RedactionResult:
     """Gera em ``destination`` uma cópia tarjada de ``source``.
+
+    ``extra_names`` (nomes marcados na revisão) entram como PESSOA no
+    mapeamento; ``manual_areas`` (``review.ManualArea``) são tarjadas por inteiro.
 
     Raises:
         RedactionUnsupportedError: documento que não pode ser tarjado.
@@ -386,12 +400,17 @@ def redact_pdf(source: Path, destination: Path) -> RedactionResult:
                 "Proteção de dados: PDF protegido por senha não pode ser tarjado."
             )
         _ensure_digital(doc)
+        image_pages = [page.number + 1 for page in doc if page.get_images()]
 
         anonymizer = Anonymizer()
         anonymizer.anonymize(_detection_text(doc))
+        for name in extra_names:
+            canonical = " ".join(name.split()).upper()
+            if canonical:
+                anonymizer._person_placeholder(canonical)
         mapping = anonymizer.mapping
 
-        redactions = _redact_pages(doc, mapping)
+        redactions = _redact_pages(doc, mapping, manual_areas)
         _scrub(doc)
         pages = doc.page_count
         doc.save(destination, garbage=4, deflate=True, clean=True,
@@ -409,6 +428,7 @@ def redact_pdf(source: Path, destination: Path) -> RedactionResult:
     result = RedactionResult(
         pdf_path=destination, mapping=mapping, pages=pages,
         redactions=redactions, missing_placeholders=missing,
+        manual_areas=len(manual_areas), image_pages=image_pages,
     )
     logger.info("Tarja concluída: %s", result.summary())
     return result

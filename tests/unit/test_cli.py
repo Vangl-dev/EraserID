@@ -156,3 +156,60 @@ class TestCLIRun:
         with patch("src.bootstrap.create_services", return_value=mock_service):
             result = run(["--anonymize", str(source1), str(source2)])
             assert result == 1
+
+
+class TestCLIReview:
+    """Etapa 5: a CLI só envia o PDF tarjado com --confirmar."""
+
+    @staticmethod
+    def _request(tmp_path):
+        from src.document_pipeline.review import NameCandidate, ReviewRequest
+
+        return ReviewRequest(
+            source=tmp_path / "peticao.pdf", redacted_pdf=tmp_path / "tarjado.pdf",
+            summary={"by_type": {"CPF": 2, "PESSOA": 3}},
+            candidates=[NameCandidate("Zenwal Montalvo Tordesi", (2,))], image_pages=[4],
+        )
+
+    def test_sem_confirmar_mostra_a_revisao_e_cancela(self, tmp_path, capsys):
+        from cli import _review_callback
+
+        decision = _review_callback(False, [])(self._request(tmp_path))
+
+        out = capsys.readouterr().out
+        assert decision.approved is False
+        assert "2 CPF, 3 PESSOA" in out
+        assert "Zenwal Montalvo Tordesi  (pág. 2)" in out
+        assert "Páginas com imagem (assinatura, carimbo, foto): 4" in out
+
+    def test_com_confirmar_aprova_e_leva_os_nomes_a_tarjar(self, tmp_path):
+        from cli import _review_callback
+
+        decision = _review_callback(True, ["Zenwal Montalvo Tordesi"])(self._request(tmp_path))
+
+        assert decision.approved is True
+        assert decision.extra_names == ["Zenwal Montalvo Tordesi"]
+
+    def test_revisao_cancelada_retorna_3_e_diz_que_nada_foi_enviado(self, tmp_path, capsys):
+        from src.document_pipeline.review import ReviewCancelled
+
+        source = tmp_path / "peticao.pdf"
+        source.touch()
+        mock_service = MagicMock()
+        mock_service.process_file.side_effect = ReviewCancelled("cancelado")
+
+        with patch("src.bootstrap.create_services", return_value=mock_service):
+            assert run([str(source)]) == 3
+
+        assert "Nada foi enviado ao MinerU (peticao.pdf)" in capsys.readouterr().out
+
+    def test_config_leva_a_revisao_ao_pipeline(self, tmp_path):
+        source = tmp_path / "peticao.pdf"
+        source.touch()
+        mock_service = MagicMock()
+
+        with patch("src.bootstrap.create_services", return_value=mock_service):
+            run(["--confirmar", "--tarjar", "Fulano de Tal", str(source)])
+
+        config = mock_service.process_file.call_args.args[2]
+        assert callable(config["review_callback"])

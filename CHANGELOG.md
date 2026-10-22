@@ -35,6 +35,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Etapa 5 — revisão antes do envio
+
+- Tela de revisão entre a tarja e o envio: páginas como vão ao MinerU, resumo do que foi tarjado, possíveis nomes não confirmados (marque para tarjar) e páginas com imagem (SEC-012, DECISION-017)
+- Tarja manual: desenhe áreas sobre assinaturas, carimbos e fotos; viram `[OCULTO_n]` com texto e imagem removidos (SEC-011)
+- O envio é recusado sem revisão aprovada; cancelar não envia nada; vale para a janela e para o menu do Dolphin
+- CLI: mostra a revisão no terminal e só envia com `--confirmar`; `--tarjar "TEXTO"` tarja suspeitas (código de saída 3 quando nada foi enviado)
+
 ### Correções de formatos
 
 - DOCX volta a funcionar: dependência `markitdown[docx]` (BUG-012); tabelas de DOCX sem cabeçalho marcado não saem mais quebradas (MD-2)

@@ -21,6 +21,12 @@ from dotenv import load_dotenv
 
 from src.core.models.document import ConversionMetrics, DocumentResult
 from src.document_pipeline.redact import redact_pdf
+from src.document_pipeline.review import (
+    ReviewCallback,
+    ReviewCancelled,
+    ReviewRequiredError,
+    build_review_request,
+)
 
 logger = logging.getLogger("eraserid.mineru")
 
@@ -400,7 +406,8 @@ class MinerUEngine:
     (original -> placeholder) contém dados pessoais e fica só no computador.
     """
 
-    def __init__(self, **client_options) -> None:
+    def __init__(self, review_callback: ReviewCallback | None = None, **client_options) -> None:
+        self._review = review_callback
         self._client_options = client_options
 
     @property
@@ -415,6 +422,28 @@ class MinerUEngine:
     def can_convert(self, file_path: Path) -> bool:
         return file_path.suffix.lower() in self.supported_formats
 
+    def _reviewed(self, file_path: Path, redaction, workdir: Path):
+        """Revisão obrigatória entre a tarja e o envio (DECISION-017)."""
+        if self._review is None:
+            raise ReviewRequiredError(
+                "Proteção de dados: revisão obrigatória antes do envio ao MinerU. "
+                "Nada foi enviado."
+            )
+        if progress := self._client_options.get("progress_callback"):
+            progress("review", {})
+        decision = self._review(build_review_request(file_path, redaction))
+        if not decision.approved:
+            raise ReviewCancelled(
+                "Proteção de dados: envio cancelado na revisão; nada foi enviado ao MinerU."
+            )
+        if decision.changes_redaction:
+            # Refaz a tarja a partir do original, com os nomes e áreas marcados.
+            redaction = redact_pdf(
+                file_path, workdir / f"{uuid.uuid4().hex}.pdf",
+                extra_names=decision.extra_names, manual_areas=decision.manual_areas,
+            )
+        return redaction
+
     def convert(self, file_path: Path) -> DocumentResult:
         if not file_path.is_file():
             raise FileNotFoundError(f"Arquivo não encontrado: {file_path}")
@@ -424,6 +453,7 @@ class MinerUEngine:
             progress("redacting", {})
         with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir:
             redaction = redact_pdf(file_path, Path(workdir) / f"{uuid.uuid4().hex}.pdf")
+            redaction = self._reviewed(file_path, redaction, Path(workdir))
             content = MinerUClient(**self._client_options).convert(redaction.pdf_path)
         pages = content.count("<!-- PAGE:") or 1
         return DocumentResult(

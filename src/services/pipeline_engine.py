@@ -176,6 +176,7 @@ class PipelineEngine:
             from src.engines.mineru_engine import MinerUEngine
 
             mineru = MinerUEngine(
+                review_callback=(config or {}).get("review_callback"),
                 api_key=(config or {}).get("mineru_api_key"),
                 api_url=(config or {}).get("mineru_api_url"),
                 timeout=(config or {}).get("mineru_timeout", 60),

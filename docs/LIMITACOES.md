@@ -200,7 +200,7 @@ apenas os dados que o anonimizador detecta no texto do PDF.
 
 - Nome raro (fora da lista de prenomes) sem rótulo processual e fora da qualificação das partes
 - Pessoas diferentes com o mesmo sobrenome usado após tratamento ("Sra. Silva") recebem o mesmo placeholder
-- Assinatura manuscrita, carimbo ou foto (imagens pequenas não são tarjadas)
+- Assinatura manuscrita, carimbo ou foto: não são tarjados automaticamente; a revisão aponta as páginas com imagem e o usuário desenha a área
 - Texto desenhado como vetor, sem camada de texto
 
 ### Comportamento Esperado
@@ -213,7 +213,6 @@ apenas os dados que o anonimizador detecta no texto do PDF.
 ### Solução Necessária
 
 - Melhorar a detecção de nomes por regras (qualificação, propagação, lista de nomes)
-- Tela de revisão antes do envio
 - OCR local para PDFs digitalizados
 
 ---

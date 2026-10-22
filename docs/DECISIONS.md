@@ -399,6 +399,28 @@ a análise e para localizar o processo.
 - Teste de não regressão: `tests/regression/…::test_anon_002_*` e a petição
   fictícia de ponta a ponta
 
+### DECISION-017: Revisão humana obrigatória antes do envio ao MinerU
+
+**Status:** Aceita
+**Data:** 2026-10-22
+**Autor:** VanglDev
+
+#### Contexto
+As regras não pegam tudo: nome raro sem rótulo, assinatura, carimbo, foto.
+
+#### Decisão
+Todo PDF passa por revisão entre a tarja local e o envio. O `MinerUEngine`
+recusa enviar sem uma revisão aprovada. Na janela e no menu do Dolphin, a
+tela de revisão mostra as páginas tarjadas, o resumo, os possíveis nomes não
+confirmados e as páginas com imagem, e permite marcar nomes e desenhar áreas.
+Na CLI, a revisão é impressa no terminal e o envio só ocorre com `--confirmar`
+(nomes extras com `--tarjar`).
+
+#### Consequências
+- Nenhum caminho do app envia sem aprovação explícita
+- Processar vários PDFs exige uma aprovação por arquivo
+- Nomes marcados e áreas desenhadas refazem a tarja a partir do original
+
 ---
 
 ## Decisões Recentes
@@ -421,6 +443,7 @@ a análise e para localizar o processo.
 | 2026-07-07 | DECISION-014 | Registrada | PDF Layout Preserving Anonymization |
 | 2026-10-20 | DECISION-015 | Aceita | Tarja local obrigatória antes do MinerU |
 | 2026-10-21 | DECISION-016 | Aceita | Número de processo não é anonimizado |
+| 2026-10-22 | DECISION-017 | Aceita | Revisão humana obrigatória antes do envio |
 
 ## Referências
 

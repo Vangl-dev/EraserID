@@ -8,6 +8,8 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 
 A interface usa a pipeline oficial `tarja local → MinerU → normalização → anonimização → validação → exportação`. Configure a API criando `.env` a partir de `.env.example`; nunca inclua a chave no código ou no Git. Sem `MINERU_API_KEY`, o aplicativo utiliza a Agent API, sujeita a limites por IP.
 
+**Revisão antes do envio:** depois da tarja, uma tela mostra as páginas como vão ao MinerU, o que foi tarjado, os possíveis nomes não confirmados e as páginas com imagem. Marque os nomes que escaparam, desenhe áreas sobre assinaturas, carimbos ou fotos e clique em "Aprovar e enviar". Cancelar não envia nada.
+
 **Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. Somente PDFs digitais são enviados; PDFs digitalizados são recusados; DOCX, ODT, DOC, DOTX, RTF, TXT e HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
 
 Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são agrupados em faixas de progresso, mas preservam um marcador `<!-- PAGE:N -->` por página. Por padrão, os arquivos `documento.md` e `documento_anon.md` são salvos ao lado do documento de origem; a pasta de saída pode ser escolhida na interface.
@@ -106,8 +108,11 @@ O EraserID fornece uma interface de linha de comando para processamento direto.
 # Ativar o ambiente virtual
 source .venv/bin/activate
 
-# Converter um ou mais arquivos para Markdown (padrão: anonimiza)
+# Revisar um PDF: tarja, mostra o resumo e as suspeitas, e NÃO envia (código de saída 3)
 python cli.py documento.pdf
+
+# Enviar depois de revisar (e tarjar também uma suspeita)
+python cli.py --confirmar --tarjar "Nome Que Escapou" documento.pdf
 
 # Converter apenas para Markdown (sem anonimização)
 python cli.py --markdown documento.pdf

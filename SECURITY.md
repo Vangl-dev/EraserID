@@ -83,6 +83,11 @@ Cada página é enviada como um PDF de uma página só. Uma conferência indepen
 reabre a cópia antes do envio e bloqueia o envio se algum dado detectado restar.
 O mapeamento (dado original → placeholder) nunca sai do computador.
 
+Antes do envio, o usuário revisa o PDF tarjado (DECISION-017): o
+`MinerUEngine` recusa enviar sem uma revisão aprovada. A revisão mostra os
+possíveis nomes não confirmados e as páginas com imagem, e permite tarjar áreas
+à mão (assinaturas, carimbos, fotos).
+
 O arquivo `_mapa.yml` (opção "YAML") é a chave para desfazer a anonimização:
 contém os dados pessoais em claro, só é gerado quando o usuário pede e nunca
 deve acompanhar o Markdown enviado à IA.

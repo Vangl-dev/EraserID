@@ -181,7 +181,12 @@ def test_engine_uploads_only_the_redacted_copy(tmp_path, monkeypatch):
     monkeypatch.setattr(MinerUClient, "convert", fake_convert)
     events = []
 
-    result = MinerUEngine(progress_callback=lambda stage, data: events.append(stage)).convert(source)
+    from src.document_pipeline.review import ReviewDecision
+
+    result = MinerUEngine(
+        review_callback=lambda request: ReviewDecision.approve(),
+        progress_callback=lambda stage, data: events.append(stage),
+    ).convert(source)
 
     assert sent["path"] != source
     assert "Mariana" not in sent["path"].name
@@ -191,7 +196,7 @@ def test_engine_uploads_only_the_redacted_copy(tmp_path, monkeypatch):
     assert result.mapping[CPF] == "[CPF_001]"
     assert result.metadata["redaction"]["by_type"]["CPF"] == 1
     assert CPF not in str(result.metadata)
-    assert events[0] == "redacting"
+    assert events[:2] == ["redacting", "review"]  # revisão entre a tarja e o envio
 
 
 def test_engine_does_not_call_api_when_redaction_fails(tmp_path, monkeypatch):

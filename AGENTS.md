@@ -10,6 +10,8 @@ mensagens e documentação seguem o idioma existente.
 - O MinerU (nuvem) é a única IA do fluxo e só recebe o PDF já tarjado
   localmente. Não adicione outro serviço externo nem outro modelo de IA.
 - A detecção de dados pessoais é feita por regras (regex e contexto jurídico).
+- Nenhum envio sem revisão humana aprovada (DECISION-017): todo caminho novo que
+  chame o MinerU precisa passar um `review_callback`.
 - Nunca envie, registre em log ou grave em relatório um dado pessoal em claro.
   Mensagens e logs informam só o tipo e a quantidade (ex.: "2 CPF").
 - Nunca abra ou use em testes os arquivos de `output/`, `reports/` ou qualquer
@@ -18,7 +20,7 @@ mensagens e documentação seguem o idioma existente.
 ## Caminho oficial
 
 ```
-PDF → redact.py (tarja local + conferência) → MinerU → normalize.py
+PDF → redact.py (tarja local + conferência) → review.py (revisão humana) → MinerU → normalize.py
     → anonymize.py (2ª passada) → validate.py → documento.md / _anon.md
       (+ _validation.json com diagnósticos, + _mapa.yml com YAML)
 ```
@@ -26,7 +28,9 @@ PDF → redact.py (tarja local + conferência) → MinerU → normalize.py
 | Arquivo | Papel |
 |---------|-------|
 | `src/document_pipeline/redact.py` | Tarja o PDF, limpa metadados e confere; bloqueia o envio se sobrar dado |
-| `src/engines/mineru_engine.py` | `MinerUEngine` tarja e chama o `MinerUClient` (HTTP); único ponto de envio |
+| `src/engines/mineru_engine.py` | `MinerUEngine` tarja, exige revisão aprovada e chama o `MinerUClient` (HTTP); único ponto de envio |
+| `src/document_pipeline/review.py` | Pedido e decisão da revisão; possíveis nomes não confirmados |
+| `ui/review_dialog.py` | Tela de revisão e `ReviewBridge` (abre a tela a partir da thread de processamento) |
 | `src/document_pipeline/anonymize.py` | Detecção por regras; `mapping` original → placeholder; `restore_placeholders` |
 | `src/document_pipeline/first_names.py` | Prenomes e contextos que não são pessoa (lei, rua, instituição) |
 | `src/document_pipeline/normalize.py`, `validate.py` | Normalização do Markdown e validação final |

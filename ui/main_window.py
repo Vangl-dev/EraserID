@@ -471,7 +471,12 @@ class MainWindow(QWidget):
             "output_path": self._get_output_dir(),
         }
 
+        from ui.review_dialog import ReviewBridge
         from ui.workers import WorkerArquivo
+
+        # O MinerU só recebe o PDF depois da revisão aprovada (DECISION-017).
+        self._review_bridge = ReviewBridge(self)
+        config["review_callback"] = self._review_bridge.callback
         self._worker = WorkerArquivo(
             self._service, str(self._current_file), config
         )
@@ -517,6 +522,7 @@ class MainWindow(QWidget):
 
         stage_map = {
             "redacting": "Protegendo dados pessoais...",
+            "review": "Aguardando sua revisão...",
             "converting": "Convertendo com MinerU...",
             "uploading": "Enviando documento...",
             "processing": "Processando páginas...",

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 STAGE_LABELS = {
     "redacting": "Protegendo dados pessoais...",
+    "review": "Aguardando sua revisão...",
     "uploading": "Enviando documento...",
     "processing": "Processando na API MinerU...",
     "downloading": "Baixando resultado...",
@@ -34,11 +35,12 @@ class ProcessingWorker(QThread):
     progress = Signal(str, dict)
     finished = Signal(bool, str, dict)
 
-    def __init__(self, file_path: Path, output_dir: Path, mode: str) -> None:
+    def __init__(self, file_path: Path, output_dir: Path, mode: str, review_callback=None) -> None:
         super().__init__()
         self._file_path = file_path
         self._output_dir = output_dir
         self._mode = mode
+        self._review_callback = review_callback
         self._output_paths: dict[str, str] = {}
 
     def _progress_callback(self, stage: str, data: dict) -> None:
@@ -63,6 +65,7 @@ class ProcessingWorker(QThread):
             "exports": {"markdown": True, "anonymized": False},
             "output_path": self._output_dir,
             "progress_callback": self._progress_callback,
+            "review_callback": self._review_callback,
         })
         self._output_paths = {"markdown": str(self._output_dir / f"{self._file_path.stem}.md")}
 
@@ -76,6 +79,7 @@ class ProcessingWorker(QThread):
             "diagnostics": True,  # grava o _validation.json
             "output_path": self._output_dir,
             "progress_callback": self._progress_callback,
+            "review_callback": self._review_callback,
         }
         service.process_file(self._file_path, "anonymization", config)
 
@@ -157,8 +161,12 @@ class ProgressDialog(QDialog):
         layout.addLayout(btn_layout)
 
     def _start_processing(self) -> None:
+        from ui.review_dialog import ReviewBridge
+
+        self._review_bridge = ReviewBridge(self)
         self._worker = ProcessingWorker(
-            self._file_path, self._output_dir, self._mode
+            self._file_path, self._output_dir, self._mode,
+            review_callback=self._review_bridge.callback,
         )
         self._worker.progress.connect(self._on_progress)
         self._worker.finished.connect(self._on_finished)

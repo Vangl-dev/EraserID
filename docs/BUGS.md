@@ -23,8 +23,7 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 
 | ID | Problema | Teste (xfail) | Etapa |
 |----|----------|---------------|-------|
-| **ANON-008** | Limites da detecção de nomes por regras: forma curta que aparece **antes** do nome completo recebe placeholder próprio; o sobrenome usado após tratamento ("Sra. Silva") é tarjado em todo o documento, juntando pessoas diferentes com o mesmo sobrenome; nome raro fora da lista de prenomes e sem rótulo ou qualificação escapa. A lista de prenomes é inicial e deve ser ampliada com os dados do IBGE. | nenhum | 5 (revisão) |
-| **SEC-011** | Imagens pequenas (assinatura, carimbo, foto) e texto desenhado como vetor não são tarjados. | nenhum | 5 |
+| **ANON-008** | Limites da detecção de nomes por regras: forma curta que aparece **antes** do nome completo recebe placeholder próprio; o sobrenome usado após tratamento ("Sra. Silva") é tarjado em todo o documento, juntando pessoas diferentes com o mesmo sobrenome; nome raro fora da lista de prenomes e sem rótulo ou qualificação escapa. A lista de prenomes é inicial e deve ser ampliada com os dados do IBGE. | nenhum | mitigado pela revisão (SEC-012): o nome que escapa aparece como suspeita |
 
 ## Corrigidos
 
@@ -59,6 +58,8 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 | **BUG-012** | Todo DOCX falhava: o MarkItDown estava instalado sem o complemento `[docx]`. Ficou visível quando a etapa 1 passou o DOCX do MinerU para o caminho local. | `tests/regression/…::test_bug_012_*` |
 | **BUG-013** | ODT era anunciado como suportado, mas o MarkItDown não lê ODT; DOC e DOTX terminavam em "Nenhum connector para capabilities". Agora ODT, DOC, DOTX e RTF são convertidos localmente pelo LibreOffice; sem LibreOffice, ou em formato desconhecido, a mensagem diz para salvar como PDF ou DOCX. | `tests/unit/test_libreoffice_connector.py` (inclui ODT de verdade, quando há LibreOffice), `tests/regression/…::test_bug_013_*` |
 | **MD-2** | Tabela de DOCX sem cabeçalho marcado saía quebrada (`\|  \|` + separador de 3 colunas). Agora a primeira linha vira o cabeçalho. | `tests/unit/test_normalize.py::test_tabela_com_cabecalho_vazio_*`, `::test_bug_012_*` |
+| **SEC-011** | Imagens (assinatura, carimbo, foto) e texto desenhado como vetor não eram tarjados. Agora a revisão aponta as páginas com imagem e permite desenhar áreas, que viram `[OCULTO_n]` com texto e imagem removidos. | `tests/unit/test_review.py::test_area_desenhada_*`, `test_review_dialog.py::test_area_desenhada_*` |
+| **SEC-012** | Nenhuma revisão humana antes do envio. Agora o `MinerUEngine` recusa enviar sem uma revisão aprovada (janela, Dolphin e CLI com `--confirmar`); cancelar não envia nada; nomes marcados e áreas desenhadas refazem a tarja a partir do original. | `tests/unit/test_review.py::test_sec_012_*`, `test_review_dialog.py::test_caminho_da_janela_principal_*`, `test_cli.py::TestCLIReview` |
 | **PONTA A PONTA** | Petição fictícia completa (duas colunas, tabela, metadados): nenhum dado plantado sobra e o conteúdo jurídico é preservado. | `tests/regression/…::test_peticao_ficticia_*` (gerador em `tests/fixtures/peticao_ficticia.py`) |
 | **BUG-006** | "Sucesso" falso com Markdown vazio ou curto (caminho local). | `tests/unit/test_document_validator.py::test_empty_document`, `::test_short_content` |
 

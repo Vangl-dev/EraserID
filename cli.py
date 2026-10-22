@@ -53,6 +53,19 @@ def _build_parser() -> argparse.ArgumentParser:
         version=f"%(prog)s {VERSION}",
     )
     parser.add_argument(
+        "--confirmar",
+        action="store_true",
+        default=False,
+        help="Enviar o PDF tarjado ao MinerU. Sem esta opção, só mostra a revisão.",
+    )
+    parser.add_argument(
+        "--tarjar",
+        action="append",
+        default=[],
+        metavar="TEXTO",
+        help="Tarjar também este nome antes do envio (pode repetir).",
+    )
+    parser.add_argument(
         "--gui",
         action="store_true",
         default=False,
@@ -84,7 +97,36 @@ def _print_result(file_path: Path, output_dir: Path, mode: str) -> None:
         print(f"  Validação:     {val_path}")
 
 
-def _process_markdown(file_path: Path, output_dir: Path) -> None:
+# Código de saída quando a revisão mostrou o PDF e nada foi enviado.
+EXIT_AWAITING_CONFIRMATION = 3
+
+
+def _review_callback(confirm: bool, extra_names: list[str]):
+    """Revisão no terminal: mostra o que foi tarjado e as suspeitas antes do envio."""
+    from src.document_pipeline.review import ReviewDecision
+
+    def review(request):
+        by_type = request.summary.get("by_type", {})
+        tarjados = ", ".join(f"{count} {kind}" for kind, count in by_type.items()) or "nada"
+        print(f"\nRevisão de {request.source.name} antes do envio ao MinerU")
+        print(f"  Tarjados: {tarjados}")
+        if request.candidates:
+            print("  Possíveis nomes não confirmados (use --tarjar \"TEXTO\" para tarjar):")
+            for candidate in request.candidates:
+                pages = ", ".join(map(str, candidate.pages))
+                print(f"    - {candidate.text}  (pág. {pages})")
+        if request.image_pages:
+            pages = ", ".join(map(str, request.image_pages))
+            print(f"  Páginas com imagem (assinatura, carimbo, foto): {pages}")
+            print("    A CLI não tarja áreas; para isso, use a janela do EraserID.")
+        if not confirm:
+            return ReviewDecision.cancel()
+        return ReviewDecision.approve(extra_names=extra_names)
+
+    return review
+
+
+def _process_markdown(file_path: Path, output_dir: Path, review_callback=None) -> None:
     """Gera só o Markdown original, pelo mesmo pipeline do modo anonimizar.
 
     PDF passa pela tarja antes do MinerU; outros formatos são convertidos
@@ -100,12 +142,14 @@ def _process_markdown(file_path: Path, output_dir: Path) -> None:
         "conversion_engine": "mineru",
         "exports": {"markdown": True, "anonymized": False},
         "output_path": output_dir,
+        "review_callback": review_callback,
     })
 
     _print_result(file_path, output_dir, "markdown")
 
 
-def _process_anonymize(file_path: Path, output_dir: Path, event_callback=None) -> None:
+def _process_anonymize(file_path: Path, output_dir: Path, event_callback=None,
+                       review_callback=None) -> None:
     from src.bootstrap import create_services
     from src.services.event_bus import EventType
 
@@ -123,6 +167,7 @@ def _process_anonymize(file_path: Path, output_dir: Path, event_callback=None) -
         "exports": {"markdown": True, "anonymized": True},
         "diagnostics": True,  # grava o _validation.json
         "output_path": output_dir,
+        "review_callback": review_callback,
     }
 
     service.process_file(file_path, "anonymization", config)
@@ -151,16 +196,22 @@ def run(argv: list[str] | None = None) -> int:
 
     output_dir = Path(args.output).resolve() if args.output else None
 
+    from src.document_pipeline.review import ReviewCancelled
+
     start = time.monotonic()
+    review = _review_callback(args.confirmar, args.tarjar)
+    awaiting = []
 
     for f in files:
         file_output = output_dir or f.parent
 
         try:
             if args.markdown:
-                _process_markdown(f, file_output)
+                _process_markdown(f, file_output, review_callback=review)
             else:
-                _process_anonymize(f, file_output)
+                _process_anonymize(f, file_output, review_callback=review)
+        except ReviewCancelled:
+            awaiting.append(f.name)
         except KeyboardInterrupt:
             print("\nCancelado.", file=sys.stderr)
             return 130
@@ -172,6 +223,10 @@ def run(argv: list[str] | None = None) -> int:
     if len(files) > 1:
         print(f"\nTotal: {len(files)} arquivo(s) em {elapsed:.1f}s")
 
+    if awaiting:
+        print(f"\nNada foi enviado ao MinerU ({', '.join(awaiting)}). Confira a revisão acima e "
+              "rode de novo com --confirmar (e --tarjar \"TEXTO\" para cada nome a tarjar).")
+        return EXIT_AWAITING_CONFIRMATION
     return 0
 
 
