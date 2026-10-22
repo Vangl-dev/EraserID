@@ -127,6 +127,10 @@ def _review_callback(confirm: bool, extra_names: list[str]):
             for candidate in request.candidates:
                 pages = ", ".join(map(str, candidate.pages))
                 print(f"    - {candidate.text}  (pág. {pages})")
+        if request.ocr_pages:
+            pages = ", ".join(map(str, request.ocr_pages))
+            print(f"  Páginas digitalizadas, lidas por OCR: {pages}")
+            print("    O OCR pode errar letras e deixar um dado sem tarja; confira com atenção.")
         if request.image_pages:
             pages = ", ".join(map(str, request.image_pages))
             print(f"  Páginas com imagem (assinatura, carimbo, foto): {pages}")

@@ -92,7 +92,11 @@ O arquivo `_mapa.yml` (opção "YAML") é a chave para desfazer a anonimização
 contém os dados pessoais em claro, só é gerado quando o usuário pede e nunca
 deve acompanhar o Markdown enviado à IA.
 
-**Limites:** PDFs digitalizados e outros formatos não são enviados ao MinerU; a
+Páginas digitalizadas são lidas por OCR local (Tesseract) para localizar os dados;
+a tarja apaga os pixels da imagem e uma segunda leitura por OCR confere.
+
+**Limites:** formatos que não são PDF não são enviados ao MinerU; o OCR pode errar
+uma letra e deixar um dado sem tarja (por isso a revisão avisa as páginas lidas por OCR); a
 proteção cobre apenas o que o anonimizador detecta (ver docs/LIMITACOES.md).
 
 ---

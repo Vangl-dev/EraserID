@@ -8,8 +8,10 @@ Responsabilidade exclusiva:
 - Apagar metadados, anexos, links e scripts
 - Conferir o arquivo final e bloquear o envio se algum dado restar
 
-Somente PDFs digitais são aceitos. Páginas digitalizadas (imagem) são
-recusadas: sem OCR local não há como localizar o texto da imagem.
+Páginas digitalizadas (ou com imagem grande) são lidas por OCR local
+(Tesseract, ver ``ocr.py``) só para localizar os dados; a tarja apaga os pixels
+da imagem e a conferência lê a página de novo por OCR. Sem Tesseract com
+português, essas páginas são recusadas.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from pathlib import Path
 import fitz
 
 from src.document_pipeline.anonymize import Anonymizer
+from src.document_pipeline.ocr import ocr_available, ocr_page, ocr_paragraphs
 from src.document_pipeline.utils import logger
 
 # Página com menos texto do que isso e com imagem é tratada como digitalizada.
@@ -35,6 +38,14 @@ MAX_FONT_SIZE = 9.0
 LINE_HEIGHT_FACTOR = 1.25
 
 PLACEHOLDER_RE = re.compile(r"\[([A-Z]+)_\d+\]")
+
+# Ruído comum do OCR colado às palavras ("—“Matos") e sósias do "@". O hífen
+# comum fica: faz parte de CPF, telefone e CEP.
+_OCR_NOISE = str.maketrans("", "", "“”\"'‘’|«»`´^~—–")
+_AT_LOOKALIKES = str.maketrans({"@": "q", "&": "q", "©": "q", "®": "q"})
+OCR_EMAIL_PATTERN = re.compile(
+    r"\b([\w.+-]{2,})[Q&©®]([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|adv|gov|edu|jus|br)(?:\.br)?)\b"
+)
 IGNORED_METADATA = {"format", "encryption"}
 
 
@@ -61,6 +72,7 @@ class RedactionResult:
     missing_placeholders: int = 0
     manual_areas: int = 0
     image_pages: list[int] = field(default_factory=list)  # 1-based
+    ocr_pages: list[int] = field(default_factory=list)  # 1-based: lidas por OCR
 
     def summary(self) -> dict:
         """Resumo sem dados pessoais, seguro para metadados e logs."""
@@ -71,6 +83,7 @@ class RedactionResult:
             "redactions": self.redactions,
             "missing_placeholders": self.missing_placeholders,
             "manual_areas": self.manual_areas,
+            "ocr_pages": len(self.ocr_pages),
             "by_type": dict(sorted(by_type.items())),
         }
 
@@ -84,25 +97,26 @@ def _normalize(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-def _ensure_digital(doc: fitz.Document) -> None:
-    """Recusa páginas digitalizadas, cujo texto não pode ser tarjado."""
+def fold_for_search(text: str) -> str:
+    """Forma de comparação tolerante a OCR: sem aspas e barras soltas, "@" ~ "Q"."""
+    return text.casefold().translate(_OCR_NOISE).translate(_AT_LOOKALIKES)
+
+
+def fix_ocr_emails(text: str) -> str:
+    """Devolve o "@" a e-mails que o OCR leu como "Q", "&" ou "©"."""
+    return OCR_EMAIL_PATTERN.sub(r"\1@\2", text)
+
+
+def pages_needing_ocr(doc: fitz.Document) -> list[int]:
+    """Páginas (índice a partir de 0) digitalizadas ou com imagem grande."""
+    result = []
     for page in doc:
-        number = page.number + 1
         page_area = abs(page.rect)
-        image_area = sum(
-            abs(fitz.Rect(info["bbox"]) & page.rect) for info in page.get_image_info()
-        )
-        if len(page.get_text().strip()) < MIN_PAGE_TEXT_CHARS and page.get_images():
-            raise RedactionUnsupportedError(
-                f"Proteção de dados: a página {number} parece digitalizada (imagem). "
-                "PDFs digitalizados ainda não podem ser enviados ao MinerU com segurança."
-            )
-        if page_area and image_area / page_area >= MAX_IMAGE_AREA_RATIO:
-            raise RedactionUnsupportedError(
-                f"Proteção de dados: a página {number} contém imagem grande, que pode ter "
-                "texto digitalizado. Esse tipo de página ainda não pode ser enviado ao "
-                "MinerU com segurança."
-            )
+        image_area = sum(abs(fitz.Rect(info["bbox"]) & page.rect) for info in page.get_image_info())
+        scanned = len(page.get_text().strip()) < MIN_PAGE_TEXT_CHARS and page.get_images()
+        if scanned or (page_area and image_area / page_area >= MAX_IMAGE_AREA_RATIO):
+            result.append(page.number)
+    return result
 
 
 # Quebras de linha que partem um dado ao meio: e-mail, domínio, número com separador.
@@ -120,15 +134,23 @@ def _join_broken_lines(text: str) -> str:
     return text
 
 
-def _detection_text(doc: fitz.Document) -> str:
+def _clean_ocr(text: str) -> str:
+    return fix_ocr_emails(text.translate(_OCR_NOISE))
+
+
+def _detection_text(pages: list, ocr_words: dict) -> str:
     """Um bloco (parágrafo) por linha, com espaços normalizados.
 
     Texto justificado sai do PDF com quebras de linha entre as palavras, o que
     impede o anonimizador de reconhecer nomes compostos. E-mails e números
-    partidos no fim da linha são reunidos.
+    partidos no fim da linha são reunidos. Nas páginas lidas por OCR, o ruído
+    entre palavras é removido e o "@" mal lido é corrigido.
     """
     blocks = []
-    for page in doc:
+    for page in pages:
+        if page.number in ocr_words:
+            blocks += [_clean_ocr(text) for text in ocr_paragraphs(ocr_words[page.number])]
+            continue
         for block in page.get_text("blocks"):
             if block[6] == 0:  # bloco de texto
                 blocks.append(" ".join(_join_broken_lines(block[4]).split()))
@@ -160,22 +182,31 @@ class _PageWords:
     starts: list[int]
     glued: str
     normalized: str
-    textpage: fitz.TextPage
+    textpage: fitz.TextPage | None  # None nas páginas lidas por OCR
     _found: dict[str, list[fitz.Rect]] = field(default_factory=dict)
 
     @classmethod
-    def build(cls, page: fitz.Page) -> "_PageWords":
-        words = page.get_text("words")
+    def build(cls, page: fitz.Page, ocr_words=None) -> "_PageWords":
+        """``ocr_words`` são as palavras lidas por OCR, nas páginas digitalizadas."""
+        if ocr_words is None:
+            words = page.get_text("words")
+            normalized = _normalize(page.get_text())
+            search_page = page.get_textpage(flags=SEARCH_FLAGS)
+        else:
+            words = [word.as_pymupdf_word(number) for number, word in enumerate(ocr_words)]
+            normalized = _normalize(" ".join(word.text for word in ocr_words))
+            search_page = None
         starts, position = [], 0
         for word in words:
             starts.append(position)
-            position += len(word[4].casefold())
-        glued = "".join(word[4].casefold() for word in words)
-        textpage = page.get_textpage(flags=SEARCH_FLAGS)
-        return cls(page, words, starts, glued, _normalize(page.get_text()), textpage)
+            position += len(fold_for_search(word[4]))
+        glued = "".join(fold_for_search(word[4]) for word in words)
+        return cls(page, words, starts, glued, normalized, search_page)
 
     def search(self, text: str) -> list[fitz.Rect]:
         """Busca na página inteira, com cache (uma leitura da página por trecho)."""
+        if self.textpage is None:
+            return []  # OCR: a palavra inteira é tarjada
         if text not in self._found:
             self._found[text] = self.page.search_for(text, textpage=self.textpage)
         return self._found[text]
@@ -191,7 +222,7 @@ def _find_word_hits(index: _PageWords, value: str) -> list[tuple[list[int], int]
     Returns:
         (índices das palavras, posição do início do dado na primeira palavra).
     """
-    compact = "".join(value.casefold().split())
+    compact = "".join(fold_for_search(value).split())
     glued = index.glued
     hits = []
     found = glued.find(compact) if compact else -1
@@ -199,7 +230,7 @@ def _find_word_hits(index: _PageWords, value: str) -> list[tuple[list[int], int]
         finish = found + len(compact)
         first = bisect_right(index.starts, found) - 1
         last = bisect_right(index.starts, finish - 1) - 1
-        last_end = index.starts[last] + len(index.words[last][4].casefold())
+        last_end = index.starts[last] + len(fold_for_search(index.words[last][4]))
         # Fronteira: início/fim de palavra, ou pontuação colada ao dado.
         if ((found == index.starts[first] or not glued[found - 1].isalnum())
                 and (finish == last_end or not glued[finish].isalnum())):
@@ -210,11 +241,11 @@ def _find_word_hits(index: _PageWords, value: str) -> list[tuple[list[int], int]
 
 def _hit_rects(index: _PageWords, hit: list[int], offset: int, value: str) -> list[fitz.Rect]:
     """Um retângulo por linha ocupada pela ocorrência."""
-    remaining = len("".join(value.casefold().split()))
+    remaining = len("".join(fold_for_search(value).split()))
     lines: list[fitz.Rect] = []
     for position, word_index in enumerate(hit):
         word = index.words[word_index]
-        text = word[4].casefold()
+        text = fold_for_search(word[4])
         begin = offset if position == 0 else 0
         part = text[begin:begin + remaining]
         remaining -= len(part)
@@ -259,19 +290,19 @@ def _covered(rect: fitz.Rect, existing: list[fitz.Rect]) -> bool:
     return False
 
 
-def _mark_page(page: fitz.Page, values: list[tuple[str, str]]) -> list:
+def _mark_page(page: fitz.Page, values: list[tuple[str, str]], ocr_words=None) -> list:
     """Marca as tarjas de uma página, na ordem recebida (mais longos primeiro).
 
     Returns:
         Os placeholders a escrever: [(retângulo, placeholder)].
     """
-    index = _PageWords.build(page)
+    index = _PageWords.build(page, ocr_words)
     marked: list[fitz.Rect] = []
     markers = []
     for value, marker in values:
         hits = [_hit_rects(index, hit, offset, value)
                 for hit, offset in _find_word_hits(index, value)]
-        if not hits and _normalize(value) in index.normalized:
+        if not hits and ocr_words is None and _normalize(value) in index.normalized:
             # Alternativa: busca direta (ex.: palavras hifenizadas de outra forma).
             hits = [[quad.rect] for quad in page.search_for(value, quads=True)]
         for rects in hits:
@@ -285,7 +316,7 @@ def _mark_page(page: fitz.Page, values: list[tuple[str, str]]) -> list:
     return markers
 
 
-def _redact_pages(doc: fitz.Document, mapping: dict[str, str], manual_areas=()) -> int:
+def _redact_pages(pages: list, mapping: dict[str, str], manual_areas=(), ocr_words=None) -> int:
     """Tarja página a página (cada página é liberada antes da próxima).
 
     Valores mais longos primeiro: o nome completo é tarjado antes do parcial.
@@ -301,8 +332,9 @@ def _redact_pages(doc: fitz.Document, mapping: dict[str, str], manual_areas=()) 
     ]
     total = 0
     hidden = 0
-    for page in doc:
-        markers = _mark_page(page, values)
+    ocr_words = ocr_words or {}
+    for page in pages:
+        markers = _mark_page(page, values, ocr_words.get(page.number))
         for area in manual_areas:
             if area.page == page.number:
                 hidden += 1
@@ -310,7 +342,7 @@ def _redact_pages(doc: fitz.Document, mapping: dict[str, str], manual_areas=()) 
                 page.add_redact_annot(rect, fill=(1, 1, 1))
                 markers.append((rect, f"[OCULTO_{hidden:03d}]"))
         page.apply_redactions(
-            images=fitz.PDF_REDACT_IMAGE_PIXELS,
+            images=fitz.PDF_REDACT_IMAGE_PIXELS,  # na página digitalizada, apaga os pixels
             graphics=fitz.PDF_REDACT_LINE_ART_NONE,  # preserva bordas de tabelas
         )
         _write_markers(page, markers)
@@ -340,14 +372,22 @@ def _scrub(doc: fitz.Document) -> None:
     doc.del_xml_metadata()
 
 
-def verify_redaction(pdf_path: Path, mapping: dict[str, str]) -> tuple[list[str], int]:
+def verify_redaction(pdf_path: Path, mapping: dict[str, str], ocr_pages=(),
+                     progress=None) -> tuple[list[str], int]:
     """Confere o arquivo final de forma independente.
+
+    As páginas de ``ocr_pages`` (índice a partir de 0) são lidas de novo por OCR:
+    na imagem, o texto não aparece na extração comum.
 
     Returns:
         (tipos de dado que vazaram, quantidade de placeholders ilegíveis).
     """
     with fitz.open(pdf_path) as doc:
         raw = "\n".join(page.get_text() for page in doc)
+        for count, index in enumerate(ocr_pages, 1):
+            if progress:
+                progress("ocr_check", {"current": count, "total": len(ocr_pages)})
+            raw += "\n" + "\n".join(_clean_ocr(text) for text in ocr_paragraphs(ocr_page(doc[index])))
         leftovers = [
             key for key, value in doc.metadata.items()
             if value and key not in IGNORED_METADATA
@@ -356,16 +396,18 @@ def verify_redaction(pdf_path: Path, mapping: dict[str, str]) -> tuple[list[str]
 
     # Também confere o texto com hifenização desfeita e com as linhas coladas,
     # para pegar dados partidos no fim da linha.
-    texts = (
+    texts = [
         _normalize(raw),
         _normalize(re.sub(r"-\s*\n\s*", "", raw)),
         _normalize(_join_broken_lines(raw)),
-    )
+    ]
+    texts.append(fold_for_search(texts[0]))  # tolerante a ruído de OCR
     leaks = [
         _placeholder_type(marker)
         for original, marker in mapping.items()
         for value in _search_values(original)
-        if any(_normalize(value) in text for text in texts)
+        if any(_normalize(value) in text for text in texts[:3])
+        or fold_for_search(_normalize(value)) in texts[3]
     ]
     if leftovers:
         leaks.append("METADADOS")
@@ -376,11 +418,13 @@ def verify_redaction(pdf_path: Path, mapping: dict[str, str]) -> tuple[list[str]
     return leaks, missing
 
 
-def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=()) -> RedactionResult:
+def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=(),
+               progress=None) -> RedactionResult:
     """Gera em ``destination`` uma cópia tarjada de ``source``.
 
     ``extra_names`` (nomes marcados na revisão) entram como PESSOA no
     mapeamento; ``manual_areas`` (``review.ManualArea``) são tarjadas por inteiro.
+    ``progress(etapa, dados)`` recebe o andamento do OCR ("ocr" e "ocr_check").
 
     Raises:
         RedactionUnsupportedError: documento que não pode ser tarjado.
@@ -399,24 +443,37 @@ def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=())
             raise RedactionUnsupportedError(
                 "Proteção de dados: PDF protegido por senha não pode ser tarjado."
             )
-        _ensure_digital(doc)
-        image_pages = [page.number + 1 for page in doc if page.get_images()]
+        ocr_pages = pages_needing_ocr(doc)
+        if ocr_pages and not ocr_available():
+            raise RedactionUnsupportedError(
+                f"Proteção de dados: a página {ocr_pages[0] + 1} é digitalizada (imagem) e "
+                "precisa do OCR local. Instale o Tesseract com português (no Linux, os pacotes "
+                "tesseract e tesseract-data-por) ou envie um PDF digital."
+            )
+        pages = list(doc)
+        image_pages = [page.number + 1 for page in pages if page.get_images()]
+        ocr_words = {}
+        for count, index in enumerate(ocr_pages, 1):
+            if progress:
+                progress("ocr", {"current": count, "total": len(ocr_pages)})
+            ocr_words[index] = ocr_page(pages[index])
 
         anonymizer = Anonymizer()
-        anonymizer.anonymize(_detection_text(doc))
+        anonymizer.anonymize(_detection_text(pages, ocr_words))
         for name in extra_names:
             canonical = " ".join(name.split()).upper()
             if canonical:
                 anonymizer._person_placeholder(canonical)
         mapping = anonymizer.mapping
 
-        redactions = _redact_pages(doc, mapping, manual_areas)
+        redactions = _redact_pages(pages, mapping, manual_areas, ocr_words)
+        del pages
         _scrub(doc)
-        pages = doc.page_count
+        page_count = doc.page_count
         doc.save(destination, garbage=4, deflate=True, clean=True,
                  encryption=fitz.PDF_ENCRYPT_NONE)
 
-    leaks, missing = verify_redaction(destination, mapping)
+    leaks, missing = verify_redaction(destination, mapping, ocr_pages, progress)
     if leaks:
         destination.unlink(missing_ok=True)
         counts = ", ".join(f"{count} {kind}" for kind, count in sorted(Counter(leaks).items()))
@@ -426,9 +483,10 @@ def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=())
         )
 
     result = RedactionResult(
-        pdf_path=destination, mapping=mapping, pages=pages,
+        pdf_path=destination, mapping=mapping, pages=page_count,
         redactions=redactions, missing_placeholders=missing,
         manual_areas=len(manual_areas), image_pages=image_pages,
+        ocr_pages=[index + 1 for index in ocr_pages],
     )
     logger.info("Tarja concluída: %s", result.summary())
     return result

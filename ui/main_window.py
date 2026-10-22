@@ -538,6 +538,11 @@ class MainWindow(QWidget):
             "validation": "Validando...",
         }
 
+        if stage in ("ocr", "ocr_check"):
+            verb = "Lendo" if stage == "ocr" else "Conferindo"
+            self._processing_card.set_stage(
+                f"{verb} página digitalizada {data.get('current', 0)} de {data.get('total', 0)}...")
+            return
         if stage == "chunk":
             self._chunk_current = data.get("current", 0)
             self._chunk_total = data.get("total", 0)

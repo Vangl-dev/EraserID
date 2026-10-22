@@ -174,3 +174,11 @@ def test_caminho_da_janela_principal_revisa_antes_de_enviar(app, tmp_path, monke
 
     assert errors == []
     assert "Zenwal" not in sent["text"] and "123.456.789-09" not in sent["text"]
+
+
+def test_avisa_quais_paginas_foram_lidas_por_ocr(app, request_):
+    request_.ocr_pages = [1, 3]
+
+    text = ReviewDialog(request_).images_text()
+
+    assert "lidas por OCR: 1, 3" in text and "confira" in text

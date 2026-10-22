@@ -441,6 +441,7 @@ class MinerUEngine:
             redaction = redact_pdf(
                 file_path, workdir / f"{uuid.uuid4().hex}.pdf",
                 extra_names=decision.extra_names, manual_areas=decision.manual_areas,
+                progress=self._client_options.get("progress_callback"),
             )
         return redaction
 
@@ -452,7 +453,8 @@ class MinerUEngine:
         if progress:
             progress("redacting", {})
         with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir:
-            redaction = redact_pdf(file_path, Path(workdir) / f"{uuid.uuid4().hex}.pdf")
+            redaction = redact_pdf(file_path, Path(workdir) / f"{uuid.uuid4().hex}.pdf",
+                                   progress=progress)
             redaction = self._reviewed(file_path, redaction, Path(workdir))
             content = MinerUClient(**self._client_options).convert(redaction.pdf_path)
         pages = content.count("<!-- PAGE:") or 1

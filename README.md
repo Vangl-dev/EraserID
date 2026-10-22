@@ -14,7 +14,7 @@ A interface usa a pipeline oficial `tarja local → MinerU → normalização �
 
 **Revisão antes do envio:** depois da tarja, uma tela mostra as páginas como vão ao MinerU, o que foi tarjado, os possíveis nomes não confirmados e as páginas com imagem. Marque os nomes que escaparam, desenhe áreas sobre assinaturas, carimbos ou fotos e clique em "Aprovar e enviar". Cancelar não envia nada.
 
-**Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. Somente PDFs digitais são enviados; PDFs digitalizados são recusados; DOCX, ODT, DOC, DOTX, RTF, TXT e HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
+**Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. PDFs digitalizados são lidos por OCR local (Tesseract) só para localizar os dados, que são apagados da imagem; DOCX, ODT, DOC, DOTX, RTF, TXT e HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
 
 Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são agrupados em faixas de progresso, mas preservam um marcador `<!-- PAGE:N -->` por página. Por padrão, os arquivos `documento.md` e `documento_anon.md` são salvos ao lado do documento de origem; a pasta de saída pode ser escolhida na interface.
 
@@ -33,7 +33,7 @@ Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são ag
 | Formato | Conversão |
 |---------|-----------|
 | PDF digital | MinerU, após tarja local |
-| PDF digitalizado (imagem) | Recusado (ainda não pode ser tarjado) |
+| PDF digitalizado (imagem) | OCR local (Tesseract) localiza os dados, a tarja apaga os pixels e uma segunda leitura confere; depois MinerU. Sem Tesseract, é recusado |
 | DOCX, TXT, HTML | Local, sem envio (os dados são anonimizados no Markdown) |
 | ODT, OTT, DOC, DOT, DOTX, DOCM, RTF | Local, via LibreOffice: uma cópia temporária em DOCX segue o caminho do DOCX e é apagada. Sem LibreOffice instalado, salve como PDF ou DOCX |
 
@@ -255,6 +255,18 @@ python main.py
 - A virtualenv tem um único responsável (Ubuntu distrobox)
 
 ## Requisitos
+
+Programas do sistema, usados no computador (nada vai para a nuvem):
+
+| Programa | Para quê | BigLinux/Manjaro | Ubuntu (inclusive o distrobox do `run-dev.sh`) | Windows |
+|----------|----------|------------------|------------------------------------------------|---------|
+| Tesseract + português | PDFs digitalizados | `sudo pacman -S tesseract tesseract-data-por` | `sudo apt install tesseract-ocr tesseract-ocr-por` | instalador "Tesseract at UB Mannheim", com o idioma Portuguese |
+| LibreOffice | ODT, DOC, DOTX, RTF | `sudo pacman -S libreoffice-still` | `sudo apt install libreoffice-writer` | instalador do site do LibreOffice |
+
+O `run-dev.sh` roda dentro do Ubuntu do distrobox: os programas instalados no
+BigLinux não aparecem lá dentro, então instale-os também no distrobox.
+
+Bibliotecas Python (`requirements.txt`):
 
 - Python 3.12+ (via Ubuntu distrobox)
 - PySide6

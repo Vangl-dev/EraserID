@@ -18,25 +18,17 @@ O EraserID é uma ferramenta de conversão e anonimização documental. Esta doc
 
 ### Descrição
 
-PDFs criados a partir de digitalizações ou fotografias não possuem camada de texto extraível.
+PDFs digitalizados ou fotografados não têm texto. O OCR local (Tesseract) lê
+a imagem só para localizar os dados; a tarja apaga os pixels; uma segunda
+leitura por OCR confere o resultado antes da revisão.
 
-### Exemplos
+### Limites
 
-- Documentos escaneados em scanner
-- Fotografias de documentos
-- PDFs gerados a partir de imagens
-- Documentos antigos digitalizados
-
-### Comportamento Esperado
-
-- Markdown vazio ou muito pequeno
-- Classificação: "Falhou" ou "Insuficiente"
-- Mensagem: "Documento sem texto detectável"
-
-### Solução Necessária
-
-- OCR (Optical Character Recognition)
-- Engines: Tesseract, EasyOCR, PaddleOCR
+- O OCR pode errar letras: um dado lido errado não é reconhecido e não é tarjado.
+  A revisão avisa as páginas lidas por OCR; confira cada uma.
+- Manuscritos, carimbos e fotos não são lidos: desenhe a área na revisão.
+- Lento em máquina modesta: duas leituras para localizar e uma para conferir, por página.
+- Sem Tesseract com português instalado, o PDF digitalizado é recusado.
 
 ---
 

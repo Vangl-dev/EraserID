@@ -10,6 +10,7 @@ mensagens e documentação seguem o idioma existente.
 - O MinerU (nuvem) é a única IA do fluxo e só recebe o PDF já tarjado
   localmente. Não adicione outro serviço externo nem outro modelo de IA.
 - A detecção de dados pessoais é feita por regras (regex e contexto jurídico).
+  O OCR local (Tesseract) só lê páginas digitalizadas para localizar os dados.
 - Nenhum envio sem revisão humana aprovada (DECISION-017): todo caminho novo que
   chame o MinerU precisa passar um `review_callback`.
 - Nunca envie, registre em log ou grave em relatório um dado pessoal em claro.
@@ -29,6 +30,7 @@ PDF → redact.py (tarja local + conferência) → review.py (revisão humana) �
 |---------|-------|
 | `src/document_pipeline/redact.py` | Tarja o PDF, limpa metadados e confere; bloqueia o envio se sobrar dado |
 | `src/engines/mineru_engine.py` | `MinerUEngine` tarja, exige revisão aprovada e chama o `MinerUClient` (HTTP); único ponto de envio |
+| `src/document_pipeline/ocr.py` | OCR local (Tesseract direto, psm 3 + psm 11) das páginas digitalizadas |
 | `src/document_pipeline/review.py` | Pedido e decisão da revisão; possíveis nomes não confirmados |
 | `src/document_pipeline/restore.py`, `ui/restore_dialog.py` | Restauração dos dados reais na resposta da IA, a partir do `_mapa.yml` |
 | `ui/review_dialog.py` | Tela de revisão e `ReviewBridge` (abre a tela a partir da thread de processamento) |

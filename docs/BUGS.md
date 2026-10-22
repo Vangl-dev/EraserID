@@ -24,6 +24,7 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 | ID | Problema | Teste (xfail) | Etapa |
 |----|----------|---------------|-------|
 | **ANON-008** | Limites da detecção de nomes por regras: forma curta que aparece **antes** do nome completo recebe placeholder próprio; o sobrenome usado após tratamento ("Sra. Silva") é tarjado em todo o documento, juntando pessoas diferentes com o mesmo sobrenome; nome raro fora da lista de prenomes e sem rótulo ou qualificação escapa. A lista de prenomes é inicial e deve ser ampliada com os dados do IBGE. | nenhum | mitigado pela revisão (SEC-012): o nome que escapa aparece como suspeita |
+| **OCR-2** | Limite do OCR: uma letra lida errada torna o dado irreconhecível e ele não é tarjado; manuscrito não é lido. Mitigado pela conferência por OCR e pelo aviso das páginas lidas por OCR na revisão. | nenhum | limite conhecido (revisão) |
 
 ## Corrigidos
 
@@ -60,6 +61,7 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 | **MD-2** | Tabela de DOCX sem cabeçalho marcado saía quebrada (`\|  \|` + separador de 3 colunas). Agora a primeira linha vira o cabeçalho. | `tests/unit/test_normalize.py::test_tabela_com_cabecalho_vazio_*`, `::test_bug_012_*` |
 | **SEC-011** | Imagens (assinatura, carimbo, foto) e texto desenhado como vetor não eram tarjados. Agora a revisão aponta as páginas com imagem e permite desenhar áreas, que viram `[OCULTO_n]` com texto e imagem removidos. | `tests/unit/test_review.py::test_area_desenhada_*`, `test_review_dialog.py::test_area_desenhada_*` |
 | **SEC-012** | Nenhuma revisão humana antes do envio. Agora o `MinerUEngine` recusa enviar sem uma revisão aprovada (janela, Dolphin e CLI com `--confirmar`); cancelar não envia nada; nomes marcados e áreas desenhadas refazem a tarja a partir do original. | `tests/unit/test_review.py::test_sec_012_*`, `test_review_dialog.py::test_caminho_da_janela_principal_*`, `test_cli.py::TestCLIReview` |
+| **OCR-1** | PDF digitalizado: o OCR embutido do PyMuPDF pulou a tabela inteira na primeira leitura (CPFs e nomes), e a conferência barrou o envio. Também lia "@" como "Q" e grudava aspas e travessões nos nomes ("—“Matos"). Agora o Tesseract é chamado direto, em dois modos (psm 3 e psm 11), e a busca ignora esse ruído. | `tests/unit/test_redact_ocr.py` (petição digitalizada de 2 páginas, com tabela) |
 | **PONTA A PONTA** | Petição fictícia completa (duas colunas, tabela, metadados): nenhum dado plantado sobra e o conteúdo jurídico é preservado. | `tests/regression/…::test_peticao_ficticia_*` (gerador em `tests/fixtures/peticao_ficticia.py`) |
 | **BUG-006** | "Sucesso" falso com Markdown vazio ou curto (caminho local). | `tests/unit/test_document_validator.py::test_empty_document`, `::test_short_content` |
 

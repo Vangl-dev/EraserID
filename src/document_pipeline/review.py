@@ -103,6 +103,7 @@ class ReviewRequest:
     summary: dict
     candidates: list[NameCandidate]
     image_pages: list[int]  # 1-based: páginas com imagem (assinatura, carimbo, foto)
+    ocr_pages: list[int] = field(default_factory=list)  # 1-based: lidas por OCR
 
 
 ReviewCallback = Callable[[ReviewRequest], ReviewDecision]
@@ -156,4 +157,5 @@ def build_review_request(source: Path, redaction: "RedactionResult") -> ReviewRe
         summary=redaction.summary(),
         candidates=find_name_candidates(page_texts),
         image_pages=list(redaction.image_pages),
+        ocr_pages=list(redaction.ocr_pages),
     )

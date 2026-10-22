@@ -1,5 +1,6 @@
 """Tarja local do PDF antes do envio ao MinerU."""
 
+import shutil
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -88,7 +89,8 @@ def test_original_file_is_not_modified(tmp_path):
     assert source.read_bytes() == before
 
 
-def test_scanned_page_is_refused(tmp_path):
+def test_scanned_page_is_refused_without_ocr(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.document_pipeline.redact.ocr_available", lambda: False)
     source = tmp_path / "digitalizado.pdf"
     with fitz.open() as doc:
         page = doc.new_page()
@@ -100,8 +102,9 @@ def test_scanned_page_is_refused(tmp_path):
     assert not (tmp_path / "tarjado.pdf").exists()
 
 
-def test_large_image_is_refused_even_with_text_layer(tmp_path):
-    # PDF digitalizado com camada de OCR: o texto pode ser tarjado, a imagem não.
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract não instalado")
+def test_text_layer_over_large_image_is_read_by_ocr(tmp_path):
+    # Digitalizado com camada de texto: a imagem também tem o dado, então a página vai ao OCR.
     source = tmp_path / "ocr.pdf"
     with fitz.open() as doc:
         page = doc.new_page()
@@ -109,7 +112,22 @@ def test_large_image_is_refused_even_with_text_layer(tmp_path):
         page.insert_textbox(fitz.Rect(72, 72, 400, 400), PETICAO, fontsize=10)
         doc.save(source)
 
-    with pytest.raises(RedactionUnsupportedError, match="imagem grande"):
+    result = redact_pdf(source, tmp_path / "tarjado.pdf")
+
+    assert result.ocr_pages == [1]
+    assert CPF not in _text(result.pdf_path)
+
+
+def test_large_image_is_refused_without_ocr(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.document_pipeline.redact.ocr_available", lambda: False)
+    source = tmp_path / "ocr.pdf"
+    with fitz.open() as doc:
+        page = doc.new_page()
+        _image_page(page, page.rect)
+        page.insert_textbox(fitz.Rect(72, 72, 400, 400), PETICAO, fontsize=10)
+        doc.save(source)
+
+    with pytest.raises(RedactionUnsupportedError, match="OCR local"):
         redact_pdf(source, tmp_path / "tarjado.pdf")
 
 
@@ -200,6 +218,7 @@ def test_engine_uploads_only_the_redacted_copy(tmp_path, monkeypatch):
 
 
 def test_engine_does_not_call_api_when_redaction_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.document_pipeline.redact.ocr_available", lambda: False)
     source = tmp_path / "digitalizado.pdf"
     with fitz.open() as doc:
         page = doc.new_page()

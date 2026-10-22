@@ -243,3 +243,14 @@ class TestCLIRestore:
     def test_sem_arquivos_e_sem_restaurar_e_erro_de_uso(self):
         with pytest.raises(SystemExit):
             run([])
+
+
+def test_revisao_no_terminal_avisa_paginas_lidas_por_ocr(tmp_path, capsys):
+    from cli import _review_callback
+    from src.document_pipeline.review import ReviewRequest
+
+    request = ReviewRequest(source=tmp_path / "p.pdf", redacted_pdf=tmp_path / "t.pdf",
+                            summary={"by_type": {}}, candidates=[], image_pages=[], ocr_pages=[2])
+    _review_callback(False, [])(request)
+
+    assert "Páginas digitalizadas, lidas por OCR: 2" in capsys.readouterr().out

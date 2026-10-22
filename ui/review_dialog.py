@@ -184,11 +184,16 @@ class ReviewDialog(QDialog):
         return ", ".join(f"{count} {kind}" for kind, count in by_type.items()) or "Nada."
 
     def _format_images(self) -> str:
-        if not self._request.image_pages:
-            return "Nenhuma imagem nas páginas."
-        pages = ", ".join(map(str, self._request.image_pages))
-        return (f"Páginas com imagem: {pages}. Confira assinaturas, carimbos e fotos e "
-                "desenhe uma área sobre o que precisar ser tarjado.")
+        parts = []
+        if self._request.ocr_pages:
+            pages = ", ".join(map(str, self._request.ocr_pages))
+            parts.append(f"Páginas digitalizadas, lidas por OCR: {pages}. O OCR pode errar letras "
+                         "e deixar um dado sem tarja: confira cada uma com atenção.")
+        if self._request.image_pages:
+            pages = ", ".join(map(str, self._request.image_pages))
+            parts.append(f"Páginas com imagem: {pages}. Confira assinaturas, carimbos e fotos e "
+                         "desenhe uma área sobre o que precisar ser tarjado.")
+        return "\n\n".join(parts) or "Nenhuma imagem nas páginas."
 
     # --- páginas e áreas ----------------------------------------------------
 

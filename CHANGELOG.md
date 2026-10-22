@@ -35,6 +35,14 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Etapa 7 — PDF digitalizado
+
+- Páginas digitalizadas (ou com imagem grande) deixam de ser recusadas: o OCR local (Tesseract) localiza os dados, a tarja apaga os pixels e uma segunda leitura por OCR confere antes da revisão
+- Tesseract chamado direto, em dois modos (psm 3 e psm 11): o OCR embutido do PyMuPDF pulava tabelas (OCR-1) e era ~5x mais lento
+- Busca tolerante a ruído de OCR: aspas e travessões grudados ("—“Matos"), "@" lido como "Q", "&" ou "©"
+- Revisão (tela e CLI) avisa as páginas lidas por OCR; a janela mostra "Lendo página digitalizada n de N"
+- Sem Tesseract com português, o PDF digitalizado continua recusado, com instrução de instalação
+
 ### Etapa 6 — papéis e restauração
 
 - Placeholders com o papel processual: `[REQUERENTE_001]`, `[REQUERIDO_001]`, `[TESTEMUNHA_001]`, `[ADVOGADO_001]` (nome seguido de OAB ou "advogado(a)"); sem papel conhecido, `[PESSOA_n]`

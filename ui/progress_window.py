@@ -176,6 +176,9 @@ class ProgressDialog(QDialog):
         label = STAGE_LABELS.get(stage, stage)
         if stage == "chunk" and data.get("total", 0) > 0:
             label = f"Processando faixa {data['current']}/{data['total']}..."
+        if stage in ("ocr", "ocr_check"):
+            verb = "Lendo" if stage == "ocr" else "Conferindo"
+            label = f"{verb} página digitalizada {data.get('current', 0)} de {data.get('total', 0)}..."
         self._label_status.setText(label)
 
     def _on_finished(self, success: bool, message: str, output_paths: dict) -> None:

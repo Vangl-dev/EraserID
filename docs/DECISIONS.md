@@ -421,6 +421,28 @@ Na CLI, a revisão é impressa no terminal e o envio só ocorre com `--confirmar
 - Processar vários PDFs exige uma aprovação por arquivo
 - Nomes marcados e áreas desenhadas refazem a tarja a partir do original
 
+### DECISION-018: OCR local só para localizar os dados
+
+**Status:** Aceita
+**Data:** 2026-10-22
+**Autor:** VanglDev
+
+#### Contexto
+PDFs digitalizados eram recusados (DECISION-015): sem texto, não havia como
+localizar os dados na imagem.
+
+#### Decisão
+O Tesseract, instalado no computador, lê as páginas digitalizadas só para
+localizar os dados. A tarja apaga os pixels, uma segunda leitura por OCR
+confere, e a revisão avisa as páginas lidas por OCR. O MinerU continua sendo a
+única IA do fluxo e faz a conversão de verdade. O Tesseract é chamado direto
+(dois modos de leitura), não pelo OCR embutido do PyMuPDF, que pulava tabelas.
+
+#### Consequências
+- PDFs digitalizados passam a ser aceitos quando o Tesseract com português está instalado
+- Leva alguns segundos por página (três leituras)
+- Erro de leitura do OCR pode deixar um dado sem tarja: a revisão é a última barreira (OCR-2)
+
 ---
 
 ## Decisões Recentes
@@ -444,6 +466,7 @@ Na CLI, a revisão é impressa no terminal e o envio só ocorre com `--confirmar
 | 2026-10-20 | DECISION-015 | Aceita | Tarja local obrigatória antes do MinerU |
 | 2026-10-21 | DECISION-016 | Aceita | Número de processo não é anonimizado |
 | 2026-10-22 | DECISION-017 | Aceita | Revisão humana obrigatória antes do envio |
+| 2026-10-22 | DECISION-018 | Aceita | OCR local só para localizar os dados |
 
 ## Referências
 
