@@ -2,7 +2,7 @@
 Type=Service
 ServiceTypes=KonqPopupMenu/Plugin
 Name=EraserID
-MimeType=application/pdf;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;image/png;image/jpeg;image/tiff;
+MimeType=application/pdf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.wordprocessingml.template;application/vnd.ms-word.document.macroEnabled.12;application/msword;application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.text-template;application/rtf;text/rtf;text/plain;text/html;
 Actions=convertToMarkdown;convertAndAnonymize;
 X-KDE-Submenu=EraserID
 X-KDE-Priority=TopLevel
@@ -15,5 +15,5 @@ Exec=__PROJECT_DIR__/scripts/eraserid-launcher.sh --markdown %f
 
 [Desktop Action convertAndAnonymize]
 Name=Converter e anonimizar
-Icon=tools-report-bug
+Icon=document-encrypt
 Exec=__PROJECT_DIR__/scripts/eraserid-launcher.sh --anonymize %f
