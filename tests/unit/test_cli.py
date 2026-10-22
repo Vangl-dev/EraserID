@@ -254,3 +254,14 @@ def test_revisao_no_terminal_avisa_paginas_lidas_por_ocr(tmp_path, capsys):
     _review_callback(False, [])(request)
 
     assert "Páginas digitalizadas, lidas por OCR: 2" in capsys.readouterr().out
+
+
+def test_opcao_mineru_docx_vai_para_o_pipeline(tmp_path):
+    source = tmp_path / "peticao.docx"
+    source.touch()
+    mock_service = MagicMock()
+
+    with patch("src.bootstrap.create_services", return_value=mock_service):
+        run(["--mineru-docx", str(source)])
+
+    assert mock_service.process_file.call_args.args[2]["mineru_documents"] is True

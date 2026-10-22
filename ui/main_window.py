@@ -313,8 +313,14 @@ class MainWindow(QWidget):
         self._chk_yaml.setChecked(False)
         self._chk_diag = QCheckBox("Diagnósticos")
         self._chk_diag.setChecked(False)
+        self._chk_mineru_docs = QCheckBox("Usar o MinerU também para DOCX/ODT (tarjado e revisado)")
+        self._chk_mineru_docs.setChecked(False)
+        self._chk_mineru_docs.setToolTip(
+            "Desmarcado: DOCX, ODT e DOC são convertidos no computador, sem envio. "
+            "Marcado: são tarjados, revisados e enviados ao MinerU, como o PDF.")
 
-        for chk in [self._chk_md, self._chk_anon, self._chk_yaml, self._chk_diag]:
+        for chk in [self._chk_md, self._chk_anon, self._chk_yaml, self._chk_diag,
+                    self._chk_mineru_docs]:
             chk.setFont(get_font(10))
             chk.setStyleSheet(f"color: {Colors.TextSecondary.name()};")
             body_layout.addWidget(chk)
@@ -350,6 +356,7 @@ class MainWindow(QWidget):
         self._chk_anon.stateChanged.connect(self._save_settings)
         self._chk_yaml.stateChanged.connect(self._save_settings)
         self._chk_diag.stateChanged.connect(self._save_settings)
+        self._chk_mineru_docs.stateChanged.connect(self._save_settings)
 
         shortcut_open = QShortcut(QKeySequence.StandardKey.Open, self)
         shortcut_open.activated.connect(self._select_file)
@@ -474,6 +481,7 @@ class MainWindow(QWidget):
                 "yaml": self._chk_yaml.isChecked(),
             },
             "diagnostics": self._chk_diag.isChecked(),
+            "mineru_documents": self._chk_mineru_docs.isChecked(),
             "output_path": self._get_output_dir(),
         }
 
@@ -699,12 +707,14 @@ class MainWindow(QWidget):
         self._chk_anon.setChecked(self._settings.value("gerar_anon", True, type=bool))
         self._chk_yaml.setChecked(self._settings.value("gerar_yaml", False, type=bool))
         self._chk_diag.setChecked(self._settings.value("gerar_diagnostics", False, type=bool))
+        self._chk_mineru_docs.setChecked(self._settings.value("mineru_documentos", False, type=bool))
 
     def _save_settings(self):
         self._settings.setValue("gerar_md", self._chk_md.isChecked())
         self._settings.setValue("gerar_anon", self._chk_anon.isChecked())
         self._settings.setValue("gerar_yaml", self._chk_yaml.isChecked())
         self._settings.setValue("gerar_diagnostics", self._chk_diag.isChecked())
+        self._settings.setValue("mineru_documentos", self._chk_mineru_docs.isChecked())
 
     def closeEvent(self, event):
         if self._worker and self._worker.isRunning():

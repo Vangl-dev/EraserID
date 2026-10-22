@@ -34,6 +34,7 @@ a = Analysis(
         'fitz',
         'markitdown',
         'mammoth',
+        'lxml.etree',
         'bs4',
     ],
     hookspath=[],

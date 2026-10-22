@@ -30,6 +30,7 @@ PDF → redact.py (tarja local + conferência) → review.py (revisão humana) �
 |---------|-------|
 | `src/document_pipeline/redact.py` | Tarja o PDF, limpa metadados e confere; bloqueia o envio se sobrar dado |
 | `src/engines/mineru_engine.py` | `MinerUEngine` tarja, exige revisão aprovada e chama o `MinerUClient` (HTTP); único ponto de envio |
+| `src/document_pipeline/redact_docx.py` | Tarja direto no DOCX (opção "MinerU também para DOCX/ODT"); conferência do pacote |
 | `src/document_pipeline/ocr.py` | OCR local (Tesseract direto, psm 3 + psm 11) das páginas digitalizadas |
 | `src/document_pipeline/review.py` | Pedido e decisão da revisão; possíveis nomes não confirmados |
 | `src/document_pipeline/restore.py`, `ui/restore_dialog.py` | Restauração dos dados reais na resposta da IA, a partir do `_mapa.yml` |
@@ -43,7 +44,8 @@ PDF → redact.py (tarja local + conferência) → review.py (revisão humana) �
 Formatos que não são PDF caem no caminho local (`src/connectors/local`, via
 `CapabilityResolver`), sem envio externo: DOCX/TXT/HTML pelo MarkItDown;
 ODT/DOC/DOTX/RTF pelo LibreOffice em segundo plano (cópia DOCX temporária, perfil
-temporário, nada fica gravado), depois MarkItDown.
+temporário, nada fica gravado), depois MarkItDown. Com `mineru_documents` ligado,
+esses formatos vão ao MinerU: tarja no DOCX (`redact_docx.py`) e revisão.
 
 ## Testes e não regressão
 

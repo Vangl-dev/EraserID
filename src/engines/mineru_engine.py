@@ -21,12 +21,20 @@ from dotenv import load_dotenv
 
 from src.core.models.document import ConversionMetrics, DocumentResult
 from src.document_pipeline.redact import redact_pdf
+from src.document_pipeline.redact_docx import redact_docx
 from src.document_pipeline.review import (
     ReviewCallback,
     ReviewCancelled,
+    ReviewDecision,
+    ReviewRequest,
     ReviewRequiredError,
+    build_docx_review_request,
     build_review_request,
 )
+
+# Formatos de texto enviados ao MinerU só com a opção ligada (etapa 8): o DOCX é
+# tarjado direto no arquivo; ODT, DOC e RTF viram DOCX pelo LibreOffice antes.
+DOCUMENT_SUFFIXES = frozenset({".docx", ".odt", ".ott", ".doc", ".dot", ".dotx", ".docm", ".rtf"})
 
 logger = logging.getLogger("eraserid.mineru")
 
@@ -406,8 +414,10 @@ class MinerUEngine:
     (original -> placeholder) contém dados pessoais e fica só no computador.
     """
 
-    def __init__(self, review_callback: ReviewCallback | None = None, **client_options) -> None:
+    def __init__(self, review_callback: ReviewCallback | None = None,
+                 include_documents: bool = False, **client_options) -> None:
         self._review = review_callback
+        self._include_documents = include_documents
         self._client_options = client_options
 
     @property
@@ -416,13 +426,13 @@ class MinerUEngine:
 
     @property
     def supported_formats(self) -> set[str]:
-        # Apenas PDF digital pode ser tarjado antes do envio.
-        return {".pdf"}
+        # PDF sempre; DOCX/ODT/DOC só com a opção ligada (padrão: conversão local).
+        return {".pdf"} | (set(DOCUMENT_SUFFIXES) if self._include_documents else set())
 
     def can_convert(self, file_path: Path) -> bool:
         return file_path.suffix.lower() in self.supported_formats
 
-    def _reviewed(self, file_path: Path, redaction, workdir: Path):
+    def _ask_review(self, request: ReviewRequest) -> ReviewDecision:
         """Revisão obrigatória entre a tarja e o envio (DECISION-017)."""
         if self._review is None:
             raise ReviewRequiredError(
@@ -431,11 +441,15 @@ class MinerUEngine:
             )
         if progress := self._client_options.get("progress_callback"):
             progress("review", {})
-        decision = self._review(build_review_request(file_path, redaction))
+        decision = self._review(request)
         if not decision.approved:
             raise ReviewCancelled(
                 "Proteção de dados: envio cancelado na revisão; nada foi enviado ao MinerU."
             )
+        return decision
+
+    def _reviewed(self, file_path: Path, redaction, workdir: Path):
+        decision = self._ask_review(build_review_request(file_path, redaction))
         if decision.changes_redaction:
             # Refaz a tarja a partir do original, com os nomes e áreas marcados.
             redaction = redact_pdf(
@@ -445,10 +459,40 @@ class MinerUEngine:
             )
         return redaction
 
+    def _convert_document(self, file_path: Path, started: float) -> DocumentResult:
+        """DOCX/ODT/DOC: tarja no próprio DOCX, revisão e envio (etapa 8)."""
+        from src.connectors.local.libreoffice_connector import convert_to_docx
+
+        progress = self._client_options.get("progress_callback")
+        if progress:
+            progress("redacting", {})
+        with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir:
+            work = Path(workdir)
+            source = (file_path if file_path.suffix.lower() == ".docx"
+                      else convert_to_docx(file_path, work / "libreoffice"))
+            redaction = redact_docx(source, work / f"{uuid.uuid4().hex}.docx")
+            decision = self._ask_review(build_docx_review_request(file_path, redaction))
+            if decision.extra_names:
+                redaction = redact_docx(source, work / f"{uuid.uuid4().hex}.docx",
+                                        extra_names=decision.extra_names)
+            content = MinerUClient(**self._client_options).convert(redaction.path)
+        return DocumentResult(
+            original_path=file_path, content=content, mapping=redaction.mapping,
+            metadata={"connector": self.name, "redaction": redaction.summary()},
+            metrics=ConversionMetrics(pages_detected=1, pages_processed=1,
+                characters_extracted=len(content), lines=content.count("\n") + 1,
+                words=len(content.split()), processing_time=time.monotonic() - started,
+                method_used=self.name),
+        )
+
     def convert(self, file_path: Path) -> DocumentResult:
         if not file_path.is_file():
             raise FileNotFoundError(f"Arquivo não encontrado: {file_path}")
         started = time.monotonic()
+        if file_path.suffix.lower() != ".pdf":
+            if not self.can_convert(file_path):
+                raise ValueError(f"Formato não suportado pelo envio ao MinerU: {file_path.suffix}")
+            return self._convert_document(file_path, started)
         progress = self._client_options.get("progress_callback")
         if progress:
             progress("redacting", {})

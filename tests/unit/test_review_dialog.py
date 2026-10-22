@@ -182,3 +182,50 @@ def test_avisa_quais_paginas_foram_lidas_por_ocr(app, request_):
     text = ReviewDialog(request_).images_text()
 
     assert "lidas por OCR: 1, 3" in text and "confira" in text
+
+
+def test_revisao_de_docx_mostra_o_texto_no_lugar_das_paginas(app, tmp_path):
+    request = ReviewRequest(
+        source=tmp_path / "peticao.docx", redacted_pdf=None,
+        summary={"by_type": {"CPF": 1}, "images_removed": 2},
+        candidates=[NameCandidate("Zenwal Montalvo Tordesi", ())], image_pages=[],
+        text_preview="Requerente: [REQUERENTE_001], CPF [CPF_001].",
+    )
+    dialog = ReviewDialog(request)
+
+    assert "Requerente: [REQUERENTE_001]" in dialog.preview_text()
+    assert dialog.candidate_texts() == ["Zenwal Montalvo Tordesi"]
+    assert "2 imagens removidas" in dialog.images_text()
+    dialog.set_candidate_checked(0, True)
+    dialog.approve()
+    assert dialog.decision().extra_names == ["Zenwal Montalvo Tordesi"]
+
+
+def test_janela_principal_leva_a_opcao_de_docx_ao_pipeline(app, tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from ui.main_window import MainWindow
+
+    captured = {}
+
+    class FakeWorker:
+        def __init__(self, service, arquivo, config):
+            captured.update(config)
+            self.resultado = self.progresso = self.erro = self.finished = MagicMock()
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr("ui.workers.WorkerArquivo", FakeWorker)
+    source = tmp_path / "peticao.docx"
+    source.write_bytes(b"x")
+    window = MainWindow(MagicMock())
+    window._current_file = source
+
+    window._chk_mineru_docs.setChecked(False)
+    window._start_processing()
+    assert captured["mineru_documents"] is False
+
+    window._chk_mineru_docs.setChecked(True)
+    window._start_processing()
+    assert captured["mineru_documents"] is True

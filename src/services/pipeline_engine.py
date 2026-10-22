@@ -177,6 +177,7 @@ class PipelineEngine:
 
             mineru = MinerUEngine(
                 review_callback=(config or {}).get("review_callback"),
+                include_documents=(config or {}).get("mineru_documents", False),
                 api_key=(config or {}).get("mineru_api_key"),
                 api_url=(config or {}).get("mineru_api_url"),
                 timeout=(config or {}).get("mineru_timeout", 60),

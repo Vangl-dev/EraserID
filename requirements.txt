@@ -6,6 +6,7 @@ cobble==0.1.4
 defusedxml==0.7.1
 flatbuffers==25.12.19
 idna==3.18
+lxml==6.1.1  # tarja direto no DOCX (etapa 8)
 magika==0.6.3
 mammoth==1.11.0
 markdownify==1.2.2

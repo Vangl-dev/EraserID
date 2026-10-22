@@ -35,6 +35,15 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Etapa 8 — DOCX no MinerU (opcional)
+
+- Opção "Usar o MinerU também para DOCX/ODT" (janela; `--mineru-docx` na CLI), desmarcada por padrão: sem ela, nada muda
+- DOCX tarjado direto no arquivo: corpo, cabeçalhos, rodapés e notas, inclusive dados partidos entre trechos de formatação; o formato do primeiro trecho é mantido
+- Removidos antes do envio: alterações controladas (texto excluído e autor), comentários, metadados (autor, título), links `mailto:`; imagens viram `[IMAGEM_n]`
+- Conferência de todo o pacote DOCX (texto, atributos, relações) bloqueia o envio se sobrar dado
+- Revisão do DOCX mostra o texto tarjado no lugar das páginas; ODT e DOC viram DOCX pelo LibreOffice antes da tarja
+- `lxml` passa a ser dependência explícita
+
 ### Etapa 7 — PDF digitalizado
 
 - Páginas digitalizadas (ou com imagem grande) deixam de ser recusadas: o OCR local (Tesseract) localiza os dados, a tarja apaga os pixels e uma segunda leitura por OCR confere antes da revisão

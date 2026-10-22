@@ -78,6 +78,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Tarjar também este nome antes do envio (pode repetir).",
     )
     parser.add_argument(
+        "--mineru-docx",
+        action="store_true",
+        default=False,
+        help="Enviar também DOCX/ODT/DOC ao MinerU (tarjados e revisados). Padrão: conversão local.",
+    )
+    parser.add_argument(
         "--gui",
         action="store_true",
         default=False,
@@ -126,7 +132,9 @@ def _review_callback(confirm: bool, extra_names: list[str]):
             print("  Possíveis nomes não confirmados (use --tarjar \"TEXTO\" para tarjar):")
             for candidate in request.candidates:
                 pages = ", ".join(map(str, candidate.pages))
-                print(f"    - {candidate.text}  (pág. {pages})")
+                print(f"    - {candidate.text}  (pág. {pages})" if pages else f"    - {candidate.text}")
+        if request.summary.get("images_removed"):
+            print(f"  Imagens removidas do DOCX antes do envio: {request.summary['images_removed']}")
         if request.ocr_pages:
             pages = ", ".join(map(str, request.ocr_pages))
             print(f"  Páginas digitalizadas, lidas por OCR: {pages}")
@@ -142,7 +150,8 @@ def _review_callback(confirm: bool, extra_names: list[str]):
     return review
 
 
-def _process_markdown(file_path: Path, output_dir: Path, review_callback=None) -> None:
+def _process_markdown(file_path: Path, output_dir: Path, review_callback=None,
+                      mineru_documents: bool = False) -> None:
     """Gera só o Markdown original, pelo mesmo pipeline do modo anonimizar.
 
     PDF passa pela tarja antes do MinerU; outros formatos são convertidos
@@ -159,13 +168,14 @@ def _process_markdown(file_path: Path, output_dir: Path, review_callback=None) -
         "exports": {"markdown": True, "anonymized": False},
         "output_path": output_dir,
         "review_callback": review_callback,
+        "mineru_documents": mineru_documents,
     })
 
     _print_result(file_path, output_dir, "markdown")
 
 
 def _process_anonymize(file_path: Path, output_dir: Path, event_callback=None,
-                       review_callback=None) -> None:
+                       review_callback=None, mineru_documents: bool = False) -> None:
     from src.bootstrap import create_services
     from src.services.event_bus import EventType
 
@@ -184,6 +194,7 @@ def _process_anonymize(file_path: Path, output_dir: Path, event_callback=None,
         "diagnostics": True,  # grava o _validation.json
         "output_path": output_dir,
         "review_callback": review_callback,
+        "mineru_documents": mineru_documents,
     }
 
     service.process_file(file_path, "anonymization", config)
@@ -250,9 +261,11 @@ def run(argv: list[str] | None = None) -> int:
 
         try:
             if args.markdown:
-                _process_markdown(f, file_output, review_callback=review)
+                _process_markdown(f, file_output, review_callback=review,
+                                  mineru_documents=args.mineru_docx)
             else:
-                _process_anonymize(f, file_output, review_callback=review)
+                _process_anonymize(f, file_output, review_callback=review,
+                                   mineru_documents=args.mineru_docx)
         except ReviewCancelled:
             awaiting.append(f.name)
         except KeyboardInterrupt:

@@ -99,11 +99,12 @@ class ReviewRequest:
     """O que o usuário vê antes de aprovar. Fica só no computador."""
 
     source: Path
-    redacted_pdf: Path
+    redacted_pdf: Path | None  # None no DOCX: a revisão mostra o texto (text_preview)
     summary: dict
     candidates: list[NameCandidate]
     image_pages: list[int]  # 1-based: páginas com imagem (assinatura, carimbo, foto)
     ocr_pages: list[int] = field(default_factory=list)  # 1-based: lidas por OCR
+    text_preview: str = ""
 
 
 ReviewCallback = Callable[[ReviewRequest], ReviewDecision]
@@ -158,4 +159,19 @@ def build_review_request(source: Path, redaction: "RedactionResult") -> ReviewRe
         candidates=find_name_candidates(page_texts),
         image_pages=list(redaction.image_pages),
         ocr_pages=list(redaction.ocr_pages),
+    )
+
+
+def build_docx_review_request(source: Path, redaction) -> ReviewRequest:
+    """Revisão do DOCX tarjado: sem páginas, mostra o texto como vai ao MinerU."""
+    from src.document_pipeline.redact_docx import docx_text
+
+    text = docx_text(redaction.path)
+    return ReviewRequest(
+        source=source,
+        redacted_pdf=None,
+        summary=redaction.summary(),
+        candidates=[NameCandidate(c.text, ()) for c in find_name_candidates([text])],
+        image_pages=[],
+        text_preview=text,
     )

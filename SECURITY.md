@@ -88,6 +88,11 @@ Antes do envio, o usuário revisa o PDF tarjado (DECISION-017): o
 possíveis nomes não confirmados e as páginas com imagem, e permite tarjar áreas
 à mão (assinaturas, carimbos, fotos).
 
+Com a opção "Usar o MinerU também para DOCX/ODT" (desmarcada por padrão), o
+DOCX é tarjado no próprio arquivo; alterações controladas, comentários,
+metadados, links `mailto:` e imagens são removidos, e todo o pacote é conferido
+antes da revisão.
+
 O arquivo `_mapa.yml` (opção "YAML") é a chave para desfazer a anonimização:
 contém os dados pessoais em claro, só é gerado quando o usuário pede e nunca
 deve acompanhar o Markdown enviado à IA.

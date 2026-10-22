@@ -39,6 +39,43 @@ def find_soffice() -> str | None:
     return None
 
 
+def convert_to_docx(file_path: Path, workdir: Path, timeout: int = DEFAULT_TIMEOUT) -> Path:
+    """Cópia DOCX de ``file_path`` em ``workdir``, com perfil temporário do LibreOffice.
+
+    Raises:
+        ValueError: LibreOffice ausente, demorado demais ou sem conseguir converter.
+    """
+    suffix = file_path.suffix.lower()
+    soffice = find_soffice()
+    if soffice is None:
+        raise ValueError(
+            f"Formato não suportado: {suffix} precisa do LibreOffice instalado. "
+            "Instale o LibreOffice ou salve o documento como PDF ou DOCX."
+        )
+    outdir = workdir / "saida"
+    outdir.mkdir(parents=True, exist_ok=True)
+    command = [
+        soffice, "--headless", "--norestore", "--nologo", "--nolockcheck",
+        f"-env:UserInstallation={(workdir / 'perfil').as_uri()}",
+        "--convert-to", "docx", "--outdir", str(outdir),
+        str(file_path.resolve()),
+    ]
+    try:
+        subprocess.run(command, capture_output=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(
+            f"Falha na conversão local: o LibreOffice demorou mais de {timeout} s "
+            f"para converter o {suffix}."
+        ) from exc
+    converted = outdir / f"{file_path.stem}.docx"
+    if not converted.is_file():
+        raise ValueError(
+            f"Falha na conversão local: o LibreOffice não converteu o {suffix}. "
+            "Abra o documento, salve como PDF ou DOCX e tente de novo."
+        )
+    return converted
+
+
 class LibreOfficeConnector:
     def __init__(self, markdown_connector: MarkItDownConnector | None = None,
                  timeout: int = DEFAULT_TIMEOUT):
@@ -60,37 +97,8 @@ class LibreOfficeConnector:
         return file_path.suffix.lower() in SUPPORTED_SUFFIXES
 
     def process(self, file_path: Path, **kwargs) -> DocumentResult:
-        suffix = file_path.suffix.lower()
-        soffice = find_soffice()
-        if soffice is None:
-            raise ValueError(
-                f"Formato não suportado: {suffix} precisa do LibreOffice instalado. "
-                "Instale o LibreOffice ou salve o documento como PDF ou DOCX."
-            )
-
         with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir:
-            outdir = Path(workdir) / "saida"
-            outdir.mkdir()
-            command = [
-                soffice, "--headless", "--norestore", "--nologo", "--nolockcheck",
-                f"-env:UserInstallation={(Path(workdir) / 'perfil').as_uri()}",
-                "--convert-to", "docx", "--outdir", str(outdir),
-                str(file_path.resolve()),
-            ]
-            try:
-                subprocess.run(command, capture_output=True, timeout=self.timeout, check=False)
-            except subprocess.TimeoutExpired as exc:
-                raise ValueError(
-                    f"Falha na conversão local: o LibreOffice demorou mais de {self.timeout} s "
-                    f"para converter o {suffix}."
-                ) from exc
-
-            converted = outdir / f"{file_path.stem}.docx"
-            if not converted.is_file():
-                raise ValueError(
-                    f"Falha na conversão local: o LibreOffice não converteu o {suffix}. "
-                    "Abra o documento, salve como PDF ou DOCX e tente de novo."
-                )
+            converted = convert_to_docx(file_path, Path(workdir), self.timeout)
             result = self._markdown.process(converted)
 
         return DocumentResult(

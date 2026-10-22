@@ -443,6 +443,28 @@ confere, e a revisão avisa as páginas lidas por OCR. O MinerU continua sendo a
 - Leva alguns segundos por página (três leituras)
 - Erro de leitura do OCR pode deixar um dado sem tarja: a revisão é a última barreira (OCR-2)
 
+### DECISION-019: DOCX ao MinerU só por opção, tarjado no próprio arquivo
+
+**Status:** Aceita
+**Data:** 2026-10-22
+**Autor:** VanglDev
+
+#### Contexto
+DOCX, ODT e DOC são convertidos no computador e nunca vão ao MinerU. A
+conversão do MinerU pode ser melhor em documentos muito diagramados.
+
+#### Decisão
+Uma opção, desmarcada por padrão, envia esses formatos ao MinerU. O DOCX é
+tarjado direto no XML (sem passar por PDF); ODT e DOC viram DOCX pelo
+LibreOffice antes. Alterações controladas, comentários, metadados e links
+`mailto:` são removidos; imagens são removidas porque não há como revisá-las
+sem as páginas. A revisão continua obrigatória e mostra o texto tarjado.
+
+#### Consequências
+- Sem a opção, nada muda: conversão local, sem envio
+- Na revisão do DOCX não há tarja manual por área (não há páginas)
+- Caixas de texto e imagens do DOCX não chegam ao MinerU
+
 ---
 
 ## Decisões Recentes
@@ -467,6 +489,7 @@ confere, e a revisão avisa as páginas lidas por OCR. O MinerU continua sendo a
 | 2026-10-21 | DECISION-016 | Aceita | Número de processo não é anonimizado |
 | 2026-10-22 | DECISION-017 | Aceita | Revisão humana obrigatória antes do envio |
 | 2026-10-22 | DECISION-018 | Aceita | OCR local só para localizar os dados |
+| 2026-10-22 | DECISION-019 | Aceita | DOCX ao MinerU só por opção, tarjado no arquivo |
 
 ## Referências
 

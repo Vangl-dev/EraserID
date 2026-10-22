@@ -12,6 +12,8 @@ A interface usa a pipeline oficial `tarja local → MinerU → normalização �
 
 **Restaurar a resposta da IA:** no botão "Restaurar resposta da IA" (ou `python cli.py --restaurar resposta.md --mapa documento_mapa.yml`), os placeholders da resposta voltam a ser os dados reais, no computador. Requer o `documento_mapa.yml`, gerado com a opção "YAML".
 
+**DOCX no MinerU (opcional):** por padrão, DOCX, ODT e DOC são convertidos no computador. Com a opção "Usar o MinerU também para DOCX/ODT", o DOCX é tarjado no próprio arquivo (texto, cabeçalhos, rodapés, notas), as alterações controladas, os comentários, os metadados e os links `mailto:` são removidos, as imagens viram `[IMAGEM_n]`, e a revisão mostra o texto como vai ao MinerU. ODT e DOC viram DOCX pelo LibreOffice antes.
+
 **Revisão antes do envio:** depois da tarja, uma tela mostra as páginas como vão ao MinerU, o que foi tarjado, os possíveis nomes não confirmados e as páginas com imagem. Marque os nomes que escaparam, desenhe áreas sobre assinaturas, carimbos ou fotos e clique em "Aprovar e enviar". Cancelar não envia nada.
 
 **Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. PDFs digitalizados são lidos por OCR local (Tesseract) só para localizar os dados, que são apagados da imagem; DOCX, ODT, DOC, DOTX, RTF, TXT e HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
@@ -34,7 +36,7 @@ Para PDFs, OCR em português é habilitado. PDFs com mais de 20 páginas são ag
 |---------|-----------|
 | PDF digital | MinerU, após tarja local |
 | PDF digitalizado (imagem) | OCR local (Tesseract) localiza os dados, a tarja apaga os pixels e uma segunda leitura confere; depois MinerU. Sem Tesseract, é recusado |
-| DOCX, TXT, HTML | Local, sem envio (os dados são anonimizados no Markdown) |
+| DOCX, TXT, HTML | Local, sem envio (os dados são anonimizados no Markdown). Com a opção "Usar o MinerU também para DOCX/ODT", o DOCX é tarjado no próprio arquivo, revisado e enviado |
 | ODT, OTT, DOC, DOT, DOTX, DOCM, RTF | Local, via LibreOffice: uma cópia temporária em DOCX segue o caminho do DOCX e é apagada. Sem LibreOffice instalado, salve como PDF ou DOCX |
 
 ## Saídas geradas
@@ -117,6 +119,9 @@ python cli.py documento.pdf
 
 # Enviar depois de revisar (e tarjar também uma suspeita)
 python cli.py --confirmar --tarjar "Nome Que Escapou" documento.pdf
+
+# Enviar também DOCX/ODT/DOC ao MinerU (tarjados no próprio arquivo e revisados)
+python cli.py --mineru-docx --confirmar contrato.docx
 
 # Trocar os placeholders da resposta da IA pelos dados reais (grava resposta_restaurada.md)
 python cli.py --restaurar resposta.md --mapa documento_mapa.yml
