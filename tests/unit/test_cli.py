@@ -213,3 +213,33 @@ class TestCLIReview:
 
         config = mock_service.process_file.call_args.args[2]
         assert callable(config["review_callback"])
+
+
+class TestCLIRestore:
+    """Etapa 6: restaurar os dados reais na resposta da IA."""
+
+    def test_restaura_a_resposta_ao_lado_do_arquivo(self, tmp_path, capsys):
+        import yaml
+
+        mapa = tmp_path / "peticao_mapa.yml"
+        mapa.write_text(yaml.dump({"MARIANA SOUZA FERREIRA": "[REQUERENTE_001]"}, allow_unicode=True),
+                        encoding="utf-8")
+        resposta = tmp_path / "resposta.md"
+        resposta.write_text("A [REQUERENTE_001] tem razão.", encoding="utf-8")
+
+        assert run(["--restaurar", str(resposta), "--mapa", str(mapa)]) == 0
+
+        saida = tmp_path / "resposta_restaurada.md"
+        assert saida.read_text(encoding="utf-8") == "A Mariana Souza Ferreira tem razão."
+        assert str(saida) in capsys.readouterr().out
+
+    def test_restaurar_sem_mapa_e_erro(self, tmp_path, capsys):
+        resposta = tmp_path / "resposta.md"
+        resposta.write_text("x", encoding="utf-8")
+
+        assert run(["--restaurar", str(resposta)]) == 1
+        assert "--mapa" in capsys.readouterr().err
+
+    def test_sem_arquivos_e_sem_restaurar_e_erro_de_uso(self):
+        with pytest.raises(SystemExit):
+            run([])

@@ -8,6 +8,10 @@ Ferramenta desktop para conversão e anonimização documental voltada à prepar
 
 A interface usa a pipeline oficial `tarja local → MinerU → normalização → anonimização → validação → exportação`. Configure a API criando `.env` a partir de `.env.example`; nunca inclua a chave no código ou no Git. Sem `MINERU_API_KEY`, o aplicativo utiliza a Agent API, sujeita a limites por IP.
 
+**Placeholders com papel:** quem aparece como "Requerente: Fulano" vira `[REQUERENTE_001]`; requerido, autor, réu, testemunha, reclamante e outros papéis também; nome seguido de OAB vira `[ADVOGADO_001]`. Assim a IA entende quem é quem sem saber os nomes.
+
+**Restaurar a resposta da IA:** no botão "Restaurar resposta da IA" (ou `python cli.py --restaurar resposta.md --mapa documento_mapa.yml`), os placeholders da resposta voltam a ser os dados reais, no computador. Requer o `documento_mapa.yml`, gerado com a opção "YAML".
+
 **Revisão antes do envio:** depois da tarja, uma tela mostra as páginas como vão ao MinerU, o que foi tarjado, os possíveis nomes não confirmados e as páginas com imagem. Marque os nomes que escaparam, desenhe áreas sobre assinaturas, carimbos ou fotos e clique em "Aprovar e enviar". Cancelar não envia nada.
 
 **Proteção de dados:** o MinerU nunca recebe o arquivo original. Antes do envio, o PDF é tarjado no computador: os dados pessoais detectados são removidos e substituídos por placeholders (`[CPF_001]`, `[PESSOA_002]`), e metadados, anexos e nome do arquivo são descartados. Se a conferência encontrar algum dado restante, o envio é bloqueado. Somente PDFs digitais são enviados; PDFs digitalizados são recusados; DOCX, ODT, DOC, DOTX, RTF, TXT e HTML são convertidos localmente. A proteção cobre apenas o que o anonimizador detecta.
@@ -113,6 +117,9 @@ python cli.py documento.pdf
 
 # Enviar depois de revisar (e tarjar também uma suspeita)
 python cli.py --confirmar --tarjar "Nome Que Escapou" documento.pdf
+
+# Trocar os placeholders da resposta da IA pelos dados reais (grava resposta_restaurada.md)
+python cli.py --restaurar resposta.md --mapa documento_mapa.yml
 
 # Converter apenas para Markdown (sem anonimização)
 python cli.py --markdown documento.pdf

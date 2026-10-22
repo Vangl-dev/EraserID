@@ -35,6 +35,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Etapa 6 — papéis e restauração
+
+- Placeholders com o papel processual: `[REQUERENTE_001]`, `[REQUERIDO_001]`, `[TESTEMUNHA_001]`, `[ADVOGADO_001]` (nome seguido de OAB ou "advogado(a)"); sem papel conhecido, `[PESSOA_n]`
+- Novos rótulos reconhecidos: Requerida, Autora, Reclamante, Reclamado(a), Inventariante, Outorgante, Outorgado(a), entre outros
+- "Restaurar resposta da IA": cole a resposta e, com o `_mapa.yml`, os placeholders voltam a ser os dados reais (também na CLI: `--restaurar resposta.md --mapa documento_mapa.yml`); aceita placeholders reescritos pela IA ("Requerente_1") e devolve nomes com iniciais maiúsculas
+
 ### Etapa 5 — revisão antes do envio
 
 - Tela de revisão entre a tarja e o envio: páginas como vão ao MinerU, resumo do que foi tarjado, possíveis nomes não confirmados (marque para tarjar) e páginas com imagem (SEC-012, DECISION-017)

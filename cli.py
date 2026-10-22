@@ -18,9 +18,21 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "files",
-        nargs="+",
+        nargs="*",
         metavar="arquivo",
         help="Arquivo(s) a processar.",
+    )
+    parser.add_argument(
+        "--restaurar",
+        metavar="RESPOSTA",
+        default=None,
+        help="Trocar os placeholders da resposta da IA pelos dados reais (use com --mapa).",
+    )
+    parser.add_argument(
+        "--mapa",
+        metavar="MAPA.yml",
+        default=None,
+        help="Mapa do documento (_mapa.yml, gerado com a opção YAML).",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
@@ -175,6 +187,28 @@ def _process_anonymize(file_path: Path, output_dir: Path, event_callback=None,
     _print_result(file_path, output_dir, "anonymize")
 
 
+def _restore(answer: Path, mapping_path: str | None, output: str | None) -> int:
+    """Grava a resposta da IA com os dados reais, só no computador (etapa 6)."""
+    from src.document_pipeline.restore import load_mapping, restore_ai_answer
+
+    if not mapping_path:
+        print("Erro: --restaurar precisa de --mapa documento_mapa.yml", file=sys.stderr)
+        return 1
+    try:
+        mapping = load_mapping(Path(mapping_path))
+        restored = restore_ai_answer(answer.read_text(encoding="utf-8"), mapping)
+    except (OSError, ValueError) as exc:
+        print(f"Erro: {exc}", file=sys.stderr)
+        return 1
+    folder = Path(output) if output else answer.parent
+    folder.mkdir(parents=True, exist_ok=True)
+    destination = folder / f"{answer.stem}_restaurada{answer.suffix or '.md'}"
+    destination.write_text(restored, encoding="utf-8")
+    print(f"Resposta com os dados reais: {destination}")
+    print("Este arquivo contém dados pessoais: guarde-o só no computador.")
+    return 0
+
+
 def run(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -186,6 +220,11 @@ def run(argv: list[str] | None = None) -> int:
         return gui_main(filtered)
 
     _setup_logging(args.verbose)
+
+    if args.restaurar:
+        return _restore(Path(args.restaurar), args.mapa, args.output)
+    if not args.files:
+        parser.error("informe ao menos um arquivo, ou --restaurar com --mapa")
 
     files = [Path(f).resolve() for f in args.files]
 

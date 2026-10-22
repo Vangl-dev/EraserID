@@ -165,8 +165,8 @@ def test_anon_003_nome_detectado_e_substituido_em_todas_as_ocorrencias():
 
     assert "Ferreira" not in result.content and "FERREIRA" not in result.content
     assert "Mariana" not in result.content
-    assert result.content.count("[PESSOA_001]") == 4
-    assert "[PESSOA_002]" not in result.content
+    assert result.content.count("[REQUERENTE_001]") == 4  # etapa 6: o papel vem do rótulo
+    assert "[PESSOA_" not in result.content
 
 
 def test_anon_007_empresa_com_nome_de_pessoa_do_documento_e_anonimizada():
@@ -209,7 +209,7 @@ def test_obs_4_rotulo_processual_nao_marca_frase_comum_como_pessoa(texto):
 def test_obs_4_nomes_apos_rotulo_continuam_anonimizados(texto, nome):
     content = anonymize_markdown(texto).content
     assert nome not in content
-    assert "[PESSOA_001]" in content
+    assert re.search(r"\[(PESSOA|REQUERENTE|REQUERIDO|ADVOGADO)_001\]", content)  # etapa 6: papel
 
 
 def test_obs_3_validacao_encontra_cpf_em_linha_que_comeca_com_placeholder():
@@ -483,3 +483,79 @@ def test_bug_013_formato_sem_conversor_da_mensagem_clara(tmp_path, nome):
             "conversion_engine": "mineru", "output_path": tmp_path,
             "exports": {"markdown": True, "anonymized": True},
         })
+
+
+# --- Etapa 6: placeholders com o papel da pessoa -----------------------------
+
+
+def test_papel_processual_vira_o_nome_do_placeholder():
+    texto = (
+        "Requerente: MARIANA SOUZA FERREIRA, brasileira. Requerido: ROBERTO ALVES CAMARGO, "
+        "brasileiro. Testemunha: Paulo Henrique Matos. Beatriz Nogueira Prado, viúva, "
+        "compareceu. Assina a Dra. Helena Duarte Ribeiro, OAB/SP 123.456."
+    )
+    content = anonymize_markdown(texto).content
+
+    assert "Requerente: [REQUERENTE_001]" in content
+    assert "Requerido: [REQUERIDO_001]" in content
+    assert "Testemunha: [TESTEMUNHA_001]" in content
+    assert "Dra. [ADVOGADO_001], [OAB_001]" in content
+    assert "[PESSOA_001], viúva" in content  # sem papel conhecido
+
+
+def test_papel_se_mantem_em_todas_as_ocorrencias_e_formas_curtas():
+    texto = ("Autora: Mariana Souza Ferreira, brasileira. A Sra. Ferreira compareceu. "
+             "Mariana Ferreira assinou. MARIANA SOUZA FERREIRA recebeu.")
+    content = anonymize_markdown(texto).content
+
+    assert content.count("[AUTOR_001]") == 4
+    assert "PESSOA" not in content
+
+
+def test_duas_pessoas_com_o_mesmo_papel_recebem_numeros_diferentes():
+    texto = "Requerente: Mariana Souza Ferreira. Requerente: Carlos Eduardo Lima."
+    content = anonymize_markdown(texto).content
+
+    assert "[REQUERENTE_001]" in content and "[REQUERENTE_002]" in content
+
+
+@pytest.mark.parametrize("rotulo, papel", [
+    ("Reclamante", "RECLAMANTE"), ("Reclamada", "RECLAMADO"), ("Ré", "REU"), ("Réu", "REU"),
+    ("Inventariante", "INVENTARIANTE"), ("Outorgante", "OUTORGANTE"), ("Executada", "EXECUTADO"),
+])
+def test_rotulos_processuais_conhecidos(rotulo, papel):
+    content = anonymize_markdown(f"{rotulo}: Mariana Souza Ferreira, brasileira.").content
+
+    assert f"[{papel}_001]" in content
+
+
+def test_papel_no_pdf_tarjado(tmp_path):
+    source = _pdf(tmp_path / "peticao.pdf",
+                  "Requerente: MARIANA SOUZA FERREIRA, brasileira, CPF 123.456.789-09.")
+
+    result = redact_pdf(source, tmp_path / "tarjado.pdf")
+
+    assert "[REQUERENTE_001]" in _text(result.pdf_path)
+    assert result.summary()["by_type"]["REQUERENTE"] == 1
+
+
+def test_mapa_gravado_pelo_pipeline_restaura_o_anonimizado(tmp_path, monkeypatch):
+    """Etapa 6 de ponta a ponta: _anon.md + _mapa.yml -> texto com os dados reais."""
+    from src.document_pipeline.restore import load_mapping, restore_ai_answer
+
+    texto = ("Requerente: MARIANA SOUZA FERREIRA, brasileira, CPF 123.456.789-09. "
+             "Requerido: ROBERTO ALVES CAMARGO, brasileiro.")
+    source = tmp_path / "peticao.txt"
+    source.write_text(texto, encoding="utf-8")
+    from src.bootstrap import create_services
+
+    create_services().process_file(source, "anonymization", {
+        "conversion_engine": "mineru", "output_path": tmp_path,
+        "exports": {"markdown": True, "anonymized": True, "yaml": True},
+    })
+
+    anon = (tmp_path / "peticao_anon.md").read_text(encoding="utf-8")
+    assert "[REQUERENTE_001]" in anon and "[REQUERIDO_001]" in anon and "123.456" not in anon
+    restored = restore_ai_answer(anon, load_mapping(tmp_path / "peticao_mapa.yml"))
+    assert "Mariana Souza Ferreira" in restored and "Roberto Alves Camargo" in restored
+    assert "123.456.789-09" in restored

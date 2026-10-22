@@ -109,6 +109,12 @@ class MainWindow(QWidget):
             }}
         """)
         about_btn.clicked.connect(self._show_about)
+
+        restore_btn = SecondaryButton("Restaurar resposta da IA")
+        restore_btn.setFixedHeight(28)
+        restore_btn.setToolTip("Trocar os placeholders da resposta da IA pelos dados reais (usa o _mapa.yml)")
+        restore_btn.clicked.connect(self._show_restore)
+        hlayout.addWidget(restore_btn)
         hlayout.addWidget(about_btn)
 
         root.addWidget(header)
@@ -677,6 +683,11 @@ class MainWindow(QWidget):
 
     def _show_about(self):
         AboutDialog(self).exec()
+
+    def _show_restore(self):
+        from ui.restore_dialog import RestoreDialog
+
+        RestoreDialog(self, start_dir=self._get_output_dir()).exec()
 
     def _restore_settings(self):
         self._chk_md.setChecked(self._settings.value("gerar_md", True, type=bool))

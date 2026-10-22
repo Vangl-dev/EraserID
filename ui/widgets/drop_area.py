@@ -77,7 +77,7 @@ class DropArea(QFrame):
         self._select_btn.clicked.connect(self._open_file_dialog)
         layout.addWidget(self._select_btn, 0, Qt.AlignCenter)
 
-        formats = QLabel("PDF, DOCX, ODT, TXT, HTML")
+        formats = QLabel("PDF, DOCX, ODT, DOC, RTF, TXT, HTML")
         formats.setFont(get_font(9))
         formats.setAlignment(Qt.AlignCenter)
         formats.setStyleSheet(f"color: {Colors.TextMuted.name()}; border: none; padding-top: 8px;")

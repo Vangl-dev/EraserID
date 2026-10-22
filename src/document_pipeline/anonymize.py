@@ -79,6 +79,29 @@ SENTENCE_STARTERS = frozenset("""
     REQUER CONFORME SEGUNDO SENDO ONDE COMO QUANDO TAMBÉM ASSIM ENTÃO
 """.split())
 
+# Papel processual de quem aparece após o rótulo: vira o nome do placeholder
+# ("[REQUERENTE_001]"), para a IA saber quem é quem sem saber o nome (etapa 6).
+ROLE_BY_LABEL = {
+    "requerente": "REQUERENTE", "requerido": "REQUERIDO", "requerida": "REQUERIDO",
+    "autor": "AUTOR", "autora": "AUTOR", "réu": "REU", "ré": "REU",
+    "exequente": "EXEQUENTE", "executado": "EXECUTADO", "executada": "EXECUTADO",
+    "agravante": "AGRAVANTE", "agravado": "AGRAVADO", "agravada": "AGRAVADO",
+    "recorrente": "RECORRENTE", "recorrido": "RECORRIDO", "recorrida": "RECORRIDO",
+    "reclamante": "RECLAMANTE", "reclamado": "RECLAMADO", "reclamada": "RECLAMADO",
+    "interessado": "INTERESSADO", "interessada": "INTERESSADO", "testemunha": "TESTEMUNHA",
+    "inventariante": "INVENTARIANTE", "outorgante": "OUTORGANTE",
+    "outorgado": "OUTORGADO", "outorgada": "OUTORGADO",
+    "pai": None, "mãe": None,  # parentesco: nome detectado, sem papel processual
+}
+PERSON_PREFIXES = frozenset({"PESSOA", "ADVOGADO"} | {r for r in ROLE_BY_LABEL.values() if r})
+_LABELS_RE = "(?i:" + "|".join(sorted(ROLE_BY_LABEL, key=len, reverse=True)) + ")"
+
+
+def is_person_placeholder(placeholder: str) -> bool:
+    match = re.fullmatch(r"\[([A-Z]+)_\d+\]", placeholder)
+    return bool(match) and match.group(1) in PERSON_PREFIXES
+
+
 # Após o nome, indicam a qualificação de uma parte ("FULANO, brasileiro, casado").
 _QUALIFIERS = (r"(?i:brasileir[oa]s?|portugues[a]?|estrangeir[oa]|naturalizad[oa]|solteir[oa]|"
                r"casad[oa]|divorciad[oa]|viúv[oa]|separad[oa]|nascid[oa]|inscrit[oa]|portador[a]?|"
@@ -142,6 +165,7 @@ class Anonymizer:
         self._counters: dict[str, int] = {}
         self._mapping: dict[str, str] = dict(mapping or {})
         self._protected_ranges: list[tuple[int, int]] = []
+        self._roles: dict[str, str] = {}  # nome canônico -> papel processual
         for placeholder in self._mapping.values():
             match = re.fullmatch(r"\[([A-Z]+)_(\d+)\]", placeholder)
             if match:
@@ -354,10 +378,7 @@ class Anonymizer:
             r"(?i:Sr\.|Sra\.|Sr\(a\)\.|Dr\.|Dra\.|Dr\(a\)\.|"
             r"Exmo\(a\)\.?[ \t]+Sr\(a\)\.?|Ilmo\(a\)\.?[ \t]+Sr\(a\)\.?)"
         )
-        labels = (
-            r"(?i:Requerente|Requerido|Autor|Réu|Ré|Exequente|Executado|"
-            r"Agravante|Agravado|Recorrente|Recorrido|Interessado|Testemunha|pai|mãe)"
-        )
+        labels = _LABELS_RE
         qualification = (rf"(?P<name>{name_token}(?:[ \t]+(?:{name_token}|{connector})){{1,6}})"
                          rf"(?=,[ \t]*{_QUALIFIERS})")
         first_name = (rf"(?<![\wÀ-ú])(?P<name>(?=[A-ZÀ-Ú]){_FIRST_NAME_RE}"
@@ -409,6 +430,7 @@ class Anonymizer:
                 return match.group(0)  # título ou cabeçalho jurídico
             return replace(match)
 
+        self._collect_roles(text, name_group)
         steps = [
             (rf"{honorific}[ \t]+{name_group}", replace),
             (rf"\b{labels}\b[ \t]*:?[ \t]*{name_group}", replace),
@@ -424,6 +446,19 @@ class Anonymizer:
         text = re.sub(all_caps, replace_caps, text)
         return self._propagate_names(text)
 
+    def _collect_roles(self, text: str, name_group: str) -> None:
+        """Papel de cada pessoa, antes das substituições: rótulo processual ou OAB."""
+        def canonical(name: str) -> str:
+            return re.sub(r"\s+", " ", name).upper().strip()
+
+        for match in re.finditer(rf"\b(?P<label>{_LABELS_RE})\b[ \t]*:?[ \t]*{name_group}", text):
+            role = ROLE_BY_LABEL.get(match.group("label").lower())
+            if role:
+                self._roles.setdefault(canonical(match.group("name")), role)
+        lawyer = rf"{name_group}(?=[ \t]*,?[ \t]*(?:\[OAB_\d+\]|OAB\b|(?i:advogad[oa]\b)))"
+        for match in re.finditer(lawyer, text):
+            self._roles.setdefault(canonical(match.group("name")), "ADVOGADO")
+
     def _person_placeholder(self, canonical: str) -> str:
         """Placeholder de uma pessoa, reaproveitado se for forma curta de nome conhecido.
 
@@ -433,20 +468,20 @@ class Anonymizer:
         if canonical not in self._mapping:
             core = [word for word in canonical.split() if word.lower() not in _CONNECTORS]
             for original, placeholder in self._mapping.items():
-                if not placeholder.startswith("[PESSOA_"):
+                if not is_person_placeholder(placeholder):
                     continue
                 known = [word for word in original.split() if word.lower() not in _CONNECTORS]
                 if (len(known) > len(core) >= 2 and known[0] == core[0]
                         and known[-1] == core[-1] and set(core) <= set(known)):
                     self._mapping[canonical] = placeholder
                     break
-        return self._create_placeholder("PESSOA", canonical)
+        return self._create_placeholder(self._roles.get(canonical, "PESSOA"), canonical)
 
     def _known_name_words(self) -> set[str]:
         return {
             word
             for original, placeholder in self._mapping.items()
-            if placeholder.startswith("[PESSOA_")
+            if is_person_placeholder(placeholder)
             for word in original.split()
             if word.lower() not in _CONNECTORS and len(word) >= 3
         }
@@ -475,7 +510,7 @@ class Anonymizer:
         """
         people = sorted(
             ((original, placeholder) for original, placeholder in self._mapping.items()
-             if placeholder.startswith("[PESSOA_")),
+             if is_person_placeholder(placeholder)),
             key=lambda item: -len(item[0]),
         )
         for original, placeholder in people:
@@ -561,7 +596,7 @@ class Anonymizer:
 
         self._protected_ranges = self._find_protected_ranges(result)
         result = self._anonymize_names(result)
-        stats["pessoa"] = self._counters.get("PESSOA", 0)
+        stats["pessoa"] = sum(self._counters.get(prefix, 0) for prefix in PERSON_PREFIXES)
         stats["empresa"] = self._counters.get("EMPRESA", 0)
 
         stats["total"] = sum(stats.values())

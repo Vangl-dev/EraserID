@@ -11,8 +11,8 @@ por IA. O MinerU é a única IA do fluxo e recebe apenas o PDF tarjado
 | 3 | Nomes por regras: qualificação das partes, propagação das ocorrências, lista de nomes do IBGE, empresas com nome de pessoa | ANON-003, ANON-007 | 2–4 dias | **feita** |
 | 4 | Limpeza do Markdown devolvido (blocos ` ```txt `, cabeçalhos e rodapés repetidos) e coerência das opções da interface | OBS-2, SEC-010 | 1 dia | **feita** |
 | 5 | Tela de revisão antes do envio: prévia das páginas, possíveis nomes não confirmados, tarja manual | SEC-011, ANON-008 | 3–5 dias | **feita** (SEC-012) |
-| 6 | Placeholders com papel (`[REQUERIDO_1]`) e restauração dos nomes na resposta da IA | — | 1–2 dias | próxima |
-| 7 | PDF digitalizado: OCR local (Tesseract) só para localizar os dados | — | 3–5 dias | |
+| 6 | Placeholders com papel (`[REQUERIDO_1]`) e restauração dos nomes na resposta da IA | — | 1–2 dias | **feita** |
+| 7 | PDF digitalizado: OCR local (Tesseract) só para localizar os dados | — | 3–5 dias | próxima |
 | 8 | DOCX tarjado direto no XML, sem LibreOffice | SEC-010 | 2–3 dias | |
 
 ## Antes de cada etapa

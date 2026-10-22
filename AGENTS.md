@@ -30,8 +30,9 @@ PDF → redact.py (tarja local + conferência) → review.py (revisão humana) �
 | `src/document_pipeline/redact.py` | Tarja o PDF, limpa metadados e confere; bloqueia o envio se sobrar dado |
 | `src/engines/mineru_engine.py` | `MinerUEngine` tarja, exige revisão aprovada e chama o `MinerUClient` (HTTP); único ponto de envio |
 | `src/document_pipeline/review.py` | Pedido e decisão da revisão; possíveis nomes não confirmados |
+| `src/document_pipeline/restore.py`, `ui/restore_dialog.py` | Restauração dos dados reais na resposta da IA, a partir do `_mapa.yml` |
 | `ui/review_dialog.py` | Tela de revisão e `ReviewBridge` (abre a tela a partir da thread de processamento) |
-| `src/document_pipeline/anonymize.py` | Detecção por regras; `mapping` original → placeholder; `restore_placeholders` |
+| `src/document_pipeline/anonymize.py` | Detecção por regras; placeholders com papel (`ROLE_BY_LABEL`); `mapping` original → placeholder |
 | `src/document_pipeline/first_names.py` | Prenomes e contextos que não são pessoa (lei, rua, instituição) |
 | `src/document_pipeline/normalize.py`, `validate.py` | Normalização do Markdown e validação final |
 | `src/services/pipeline_engine.py` | `_run_official_pipeline` orquestra as etapas |
