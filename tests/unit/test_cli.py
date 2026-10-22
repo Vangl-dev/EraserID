@@ -265,3 +265,18 @@ def test_opcao_mineru_docx_vai_para_o_pipeline(tmp_path):
         run(["--mineru-docx", str(source)])
 
     assert mock_service.process_file.call_args.args[2]["mineru_documents"] is True
+
+
+def test_diagnostico_imprime_relatorio_sem_dados(tmp_path, capsys):
+    import fitz
+
+    source = tmp_path / "peticao.pdf"
+    with fitz.open() as doc:
+        doc.new_page().insert_textbox(fitz.Rect(72, 72, 500, 400),
+                                      "Requerente: MARIANA SOUZA FERREIRA, CPF 123.456.789-09.", fontsize=10)
+        doc.save(source)
+
+    assert run(["--diagnostico", str(source)]) == 0
+
+    out = capsys.readouterr().out
+    assert '"leaks": []' in out and "123.456" not in out and "MARIANA" not in out

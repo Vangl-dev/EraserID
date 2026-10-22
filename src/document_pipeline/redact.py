@@ -418,18 +418,9 @@ def verify_redaction(pdf_path: Path, mapping: dict[str, str], ocr_pages=(),
     return leaks, missing
 
 
-def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=(),
-               progress=None) -> RedactionResult:
-    """Gera em ``destination`` uma cópia tarjada de ``source``.
-
-    ``extra_names`` (nomes marcados na revisão) entram como PESSOA no
-    mapeamento; ``manual_areas`` (``review.ManualArea``) são tarjadas por inteiro.
-    ``progress(etapa, dados)`` recebe o andamento do OCR ("ocr" e "ocr_check").
-
-    Raises:
-        RedactionUnsupportedError: documento que não pode ser tarjado.
-        RedactionLeakError: a conferência encontrou dados no arquivo final.
-    """
+def _redact_file(source: Path, destination: Path, extra_names=(), manual_areas=(),
+                 progress=None) -> dict:
+    """Tarja ``source`` em ``destination``, sem conferir. Usado pela tarja e pelo diagnóstico."""
     if source.suffix.lower() != ".pdf":
         raise RedactionUnsupportedError(
             f"Proteção de dados: o formato {source.suffix or '(sem extensão)'} ainda não "
@@ -473,19 +464,39 @@ def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=(),
         doc.save(destination, garbage=4, deflate=True, clean=True,
                  encryption=fitz.PDF_ENCRYPT_NONE)
 
+    return {"mapping": mapping, "ocr_pages": ocr_pages, "image_pages": image_pages,
+            "page_count": page_count, "redactions": redactions, "ocr_words": ocr_words}
+
+
+def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=(),
+               progress=None) -> RedactionResult:
+    """Gera em ``destination`` uma cópia tarjada de ``source``.
+
+    ``extra_names`` (nomes marcados na revisão) entram como PESSOA no
+    mapeamento; ``manual_areas`` (``review.ManualArea``) são tarjadas por inteiro.
+    ``progress(etapa, dados)`` recebe o andamento do OCR ("ocr" e "ocr_check").
+
+    Raises:
+        RedactionUnsupportedError: documento que não pode ser tarjado.
+        RedactionLeakError: a conferência encontrou dados no arquivo final.
+    """
+    done = _redact_file(source, destination, extra_names, manual_areas, progress)
+    mapping, ocr_pages = done["mapping"], done["ocr_pages"]
+
     leaks, missing = verify_redaction(destination, mapping, ocr_pages, progress)
     if leaks:
         destination.unlink(missing_ok=True)
         counts = ", ".join(f"{count} {kind}" for kind, count in sorted(Counter(leaks).items()))
         raise RedactionLeakError(
             "Proteção de dados: a conferência encontrou dados pessoais no documento "
-            f"tarjado ({counts}). O envio ao MinerU foi bloqueado."
+            f"tarjado ({counts}). O envio ao MinerU foi bloqueado. Para descobrir a causa "
+            "sem expor dados, rode: python cli.py --diagnostico ARQUIVO.pdf"
         )
 
     result = RedactionResult(
-        pdf_path=destination, mapping=mapping, pages=page_count,
-        redactions=redactions, missing_placeholders=missing,
-        manual_areas=len(manual_areas), image_pages=image_pages,
+        pdf_path=destination, mapping=mapping, pages=done["page_count"],
+        redactions=done["redactions"], missing_placeholders=missing,
+        manual_areas=len(manual_areas), image_pages=done["image_pages"],
         ocr_pages=[index + 1 for index in ocr_pages],
     )
     logger.info("Tarja concluída: %s", result.summary())

@@ -35,6 +35,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Diagnóstico
+
+- `python cli.py --diagnostico ARQUIVO.pdf`: quando a conferência bloqueia o envio, explica por que cada dado não foi tarjado (página, trecho mascarado, fonte, tipo de texto, resultado da busca), sem mostrar dados pessoais
+- A mensagem de bloqueio indica o comando de diagnóstico
+
 ### Etapa 8 — DOCX no MinerU (opcional)
 
 - Opção "Usar o MinerU também para DOCX/ODT" (janela; `--mineru-docx` na CLI), desmarcada por padrão: sem ela, nada muda

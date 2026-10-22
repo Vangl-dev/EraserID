@@ -258,7 +258,7 @@ def test_registro_lista_todos_os_ids_testados_aqui():
     """Todo ID usado nesta suíte precisa existir em docs/BUGS.md."""
     registry = (Path(__file__).parents[2] / "docs" / "BUGS.md").read_text(encoding="utf-8")
     for bug_id in ("SEC-003", "SEC-004", "SEC-007", "ANON-001", "ANON-003",
-                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1", "OBS-2", "BUG-011", "SEC-010", "MD-1", "BUG-012", "MD-2", "BUG-013", "SEC-011", "SEC-012", "OCR-1", "OCR-2"):
+                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1", "REAL-1", "OBS-2", "BUG-011", "SEC-010", "MD-1", "BUG-012", "MD-2", "BUG-013", "SEC-011", "SEC-012", "OCR-1", "OCR-2"):
         assert f"**{bug_id}**" in registry, bug_id
 
 

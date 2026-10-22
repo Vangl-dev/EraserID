@@ -78,6 +78,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Tarjar também este nome antes do envio (pode repetir).",
     )
     parser.add_argument(
+        "--diagnostico",
+        metavar="PDF",
+        default=None,
+        help="Explicar por que a tarja de um PDF falhou, sem mostrar dados pessoais.",
+    )
+    parser.add_argument(
         "--mineru-docx",
         action="store_true",
         default=False,
@@ -224,6 +230,22 @@ def _restore(answer: Path, mapping_path: str | None, output: str | None) -> int:
     return 0
 
 
+def _diagnose(pdf: Path) -> int:
+    """Relatório da tarja sem dados pessoais (letras viram x/X, dígitos viram 9)."""
+    import json
+
+    from src.document_pipeline.diagnose import diagnose_pdf
+
+    if not pdf.is_file():
+        print(f"Erro: arquivo não encontrado: {pdf}", file=sys.stderr)
+        return 1
+    report = diagnose_pdf(pdf)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print("\nEste relatório não contém dados pessoais: letras viram x/X e dígitos viram 9. "
+          "Nada foi enviado ao MinerU.")
+    return 0
+
+
 def run(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -238,6 +260,8 @@ def run(argv: list[str] | None = None) -> int:
 
     if args.restaurar:
         return _restore(Path(args.restaurar), args.mapa, args.output)
+    if args.diagnostico:
+        return _diagnose(Path(args.diagnostico))
     if not args.files:
         parser.error("informe ao menos um arquivo, ou --restaurar com --mapa")
 

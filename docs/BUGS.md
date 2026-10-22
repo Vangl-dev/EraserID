@@ -23,6 +23,7 @@ exportação), **P** (auditoria de segurança em `docs/security-audit/`).
 
 | ID | Problema | Teste (xfail) | Etapa |
 |----|----------|---------------|-------|
+| **REAL-1** | Documento real (2026-10-22): a conferência bloqueou o envio (3 CPF, 2 PESSOA, 2 RG que a tarja não pegou). A proteção funcionou, mas o documento não passa. Causa em investigação com `python cli.py --diagnostico ARQUIVO.pdf` (relatório mascarado, sem dados). Descartados com documentos fictícios: página girada, texto em XObject, texto vertical, negrito duplicado. | nenhum (aguardando o diagnóstico) | investigar |
 | **ANON-008** | Limites da detecção de nomes por regras: forma curta que aparece **antes** do nome completo recebe placeholder próprio; o sobrenome usado após tratamento ("Sra. Silva") é tarjado em todo o documento, juntando pessoas diferentes com o mesmo sobrenome; nome raro fora da lista de prenomes e sem rótulo ou qualificação escapa. A lista de prenomes é inicial e deve ser ampliada com os dados do IBGE. | nenhum | mitigado pela revisão (SEC-012): o nome que escapa aparece como suspeita |
 | **OCR-2** | Limite do OCR: uma letra lida errada torna o dado irreconhecível e ele não é tarjado; manuscrito não é lido. Mitigado pela conferência por OCR e pelo aviso das páginas lidas por OCR na revisão. | nenhum | limite conhecido (revisão) |
 
