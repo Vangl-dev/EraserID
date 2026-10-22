@@ -5,8 +5,8 @@ import time
 from enum import Enum, auto
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSettings, QTimer
-from PySide6.QtGui import QKeySequence, QGuiApplication, QShortcut, QPixmap
+from PySide6.QtCore import Qt, QSettings, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QKeySequence, QGuiApplication, QShortcut, QPixmap
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QFileDialog, QCheckBox, QStackedWidget, QSizePolicy,
@@ -625,7 +625,18 @@ class MainWindow(QWidget):
                 Path(validation_path).name, size_str, "✓"
             )
 
-        self.status_bar.set_status("✔ Processamento concluído")
+        # Botões só ficam ativos com o arquivo gerado (antes falhavam em silêncio).
+        has_md = bool(md_path and Path(md_path).exists())
+        has_anon = bool(anon_path and Path(anon_path).exists())
+        self._open_md_btn.setEnabled(has_md)
+        self._open_md_btn.setToolTip("" if has_md else
+                                     "Não gerado: marque \"Markdown original\" nas opções de exportação.")
+        self._open_anon_btn.setEnabled(has_anon)
+        self._open_anon_btn.setToolTip("" if has_anon else
+                                       "Não gerado: marque \"Markdown anonimizado\" nas opções de exportação.")
+
+        self.status_bar.set_status("✔ Processamento concluído" if has_anon else
+                                   "✔ Concluído, sem o Markdown anonimizado (opção desmarcada)")
         fade_in(self._completion_card)
 
     def _on_error(self, message):
@@ -683,16 +694,24 @@ class MainWindow(QWidget):
 
     def _open_file(self, filepath):
         if not filepath or not Path(filepath).exists():
+            self.status_bar.set_status("✗ Arquivo não encontrado para abrir", True)
             return
         self._open_path(filepath)
 
     def _open_path(self, path):
-        if sys.platform == "win32":
-            os.startfile(path)
-        elif sys.platform == "darwin":
-            subprocess.Popen(["open", path])
-        else:
-            subprocess.Popen(["xdg-open", path])
+        """Abre pelo Qt: no Wayland, ele traz a janela para a frente (o xdg-open direto
+        podia abrir o Dolphin atrás das outras janelas)."""
+        if QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            return
+        try:
+            if sys.platform == "win32":
+                os.startfile(path)
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(path)])
+            else:
+                subprocess.Popen(["xdg-open", str(path)])
+        except OSError:
+            self.status_bar.set_status(f"✗ Não foi possível abrir: {Path(path).name}", True)
 
     def _show_about(self):
         AboutDialog(self).exec()

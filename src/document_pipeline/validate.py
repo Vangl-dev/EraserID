@@ -78,6 +78,7 @@ class MarkdownValidator:
         "cnpj": CNPJ_PATTERN,
         "rg": RG_PATTERN,
         "email": r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}",
+        "perfil": r"(?<![\w.@])@[A-Za-z0-9_](?:[A-Za-z0-9_.]{1,28}[A-Za-z0-9_])(?![\w@])",
         "oab": r"\bOAB\s*[/\-]?\s*[A-Z]{2}\b[ \t,:]*(?:n[º°o.]*)?[ \t]*(?:\d{1,3}(?:\.\d{3})+|\d{3,6})",
         "phone": PHONE_PATTERNS[0],
         "cep": CEP_PATTERN,

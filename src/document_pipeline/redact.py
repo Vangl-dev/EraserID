@@ -25,7 +25,7 @@ from pathlib import Path
 import fitz
 
 from src.document_pipeline.anonymize import Anonymizer
-from src.document_pipeline.ocr import ocr_available, ocr_page, ocr_paragraphs
+from src.document_pipeline.ocr import ocr_available, ocr_page, ocr_pages as read_pages, ocr_paragraphs
 from src.document_pipeline.utils import logger
 
 # Página com menos texto do que isso e com imagem é tratada como digitalizada.
@@ -389,10 +389,9 @@ def verify_redaction(pdf_path: Path, mapping: dict[str, str], ocr_pages=(),
     """
     with fitz.open(pdf_path) as doc:
         raw = "\n".join(page.get_text() for page in doc)
-        for count, index in enumerate(ocr_pages, 1):
-            if progress:
-                progress("ocr_check", {"current": count, "total": len(ocr_pages)})
-            raw += "\n" + "\n".join(_clean_ocr(text) for text in ocr_paragraphs(ocr_page(doc[index])))
+        pages = [doc[index] for index in ocr_pages]
+        for words in read_pages(pages, progress, "ocr_check").values():
+            raw += "\n" + "\n".join(_clean_ocr(text) for text in ocr_paragraphs(words))
         leftovers = [
             key for key, value in doc.metadata.items()
             if value and key not in IGNORED_METADATA
@@ -448,11 +447,11 @@ def _redact_file(source: Path, destination: Path, extra_names=(), manual_areas=(
             )
         pages = list(doc)
         image_pages = [page.number + 1 for page in pages if page.get_images()]
-        ocr_words = {}
-        for count, index in enumerate(ocr_pages, 1):
-            if progress:
-                progress("ocr", {"current": count, "total": len(ocr_pages)})
-            ocr_words[index] = ocr_page(pages[index])
+        ocr_words = read_pages([pages[index] for index in ocr_pages], progress, "ocr")
+        # Imagem sem texto (timbre claro, foto): não conta como página lida por OCR, e a
+        # conferência não precisa lê-la de novo. Ela segue listada em image_pages.
+        ocr_pages = [index for index in ocr_pages if ocr_words.get(index)]
+        ocr_words = {index: ocr_words[index] for index in ocr_pages}
 
         anonymizer = Anonymizer()
         anonymizer.anonymize(_detection_text(pages, ocr_words))

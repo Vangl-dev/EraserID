@@ -123,3 +123,49 @@ def test_tabela_com_cabecalho_vazio_usa_a_primeira_linha_como_cabecalho():
         "| --- | --- | --- |",
         "| 01/06 | [PESSOA_003] | [CPF_002] |",
     ]
+
+
+# --- MD-3: artefatos vistos num despacho real do e-SAJ convertido pelo MinerU ---
+
+from src.document_pipeline.normalize import fix_mineru_artifacts, join_wrapped_lines  # noqa: E402
+
+
+def test_cifrao_escapado_volta_ao_normal():
+    assert fix_mineru_artifacts(r"no valor de R\$ 578,01 para") == "no valor de R$ 578,01 para"
+
+
+def test_numerais_romanos_unicode_viram_letras_e_espaco_duplo_some():
+    assert fix_mineru_artifacts("Ⅲ decisão definitiva") == "III decisão definitiva"
+    assert fix_mineru_artifacts("ⅢI  decisão definitiva") == "III decisão definitiva"  # visto no MinerU
+    assert fix_mineru_artifacts("IV  certidão de trânsito") == "IV certidão de trânsito"
+
+
+def test_dois_pontos_duplicados():
+    assert fix_mineru_artifacts("Exequente: : Fulano") == "Exequente: Fulano"
+
+
+def test_titulo_longo_demais_vira_paragrafo():
+    longo = "# TRIBUNAL DE JUSTIÇA DO ESTADO COMARCA DE TAL FORO CENTRAL VARA DE FAZENDA " + "X " * 40
+    assert not fix_mineru_artifacts(longo).startswith("#")
+    assert fix_mineru_artifacts("## DECISÃO") == "## DECISÃO"
+
+
+def test_tabela_e_codigo_nao_perdem_espacos():
+    linha = "| 01/06 |  10/04/2024 | valor |"
+    assert fix_mineru_artifacts(linha) == linha
+
+
+def test_paragrafo_quebrado_no_meio_e_juntado():
+    texto = ("Destaco que a tramitação das requisições de\npequeno valor se dará nos apensos,\n"
+             "devendo os advogados observarem o prazo.\n\nNovo parágrafo.")
+
+    assert join_wrapped_lines(texto) == (
+        "Destaco que a tramitação das requisições de pequeno valor se dará nos apensos, "
+        "devendo os advogados observarem o prazo.\n\nNovo parágrafo.")
+
+
+def test_linhas_que_nao_sao_continuacao_ficam_separadas():
+    texto = ("Documentação a anexar:\n\nI - sentença;\nII - certidão;\n"
+             "Prazo: dez dias.\nIntime-se\n| a | b |\n| c | d |\n<!-- PAGE:2 -->\ntexto")
+
+    assert join_wrapped_lines(texto) == texto

@@ -71,7 +71,16 @@ LEGAL_CAPS_TERMS = frozenset("""
     EXEQUENTE EXECUTADO EXECUTADA APELANTE APELADO APELADA AGRAVANTE AGRAVADO
     JUDICIA EXTRA CLÁUSULA CLÁUSULAS ANEXO OBJETO
     LTDA LTDA. EIRELI EPP S/A S.A. SA CIA CIA. COMPANHIA BANCO
+    REGIME CONVIVÊNCIA REGULAMENTAÇÃO GUARDA VISITAS VISITA PATERNO PATERNA MATERNO MATERNA
+    OFERTA ACOLHIMENTO PARCIAL PRETENSÃO INSURGÊNCIA NECESSIDADE DILAÇÃO PROBATÓRIA
+    ANULADA OFÍCIO PREJUDICADO PROVIMENTO INSTRUMENTO CONCORDÂNCIA FAVOR PRESERVAÇÃO
+    VÍNCULO FIXADO FIXADA CONTRA DERAM NEGARAM RECURSAL PODER FAMILIAR
 """.split())
+
+# Terminações de palavras comuns que não aparecem em nomes de pessoa (ANON-009).
+# "CONCEIÇÃO" e "ASSUNÇÃO" não terminam em "AÇÃO" e continuam valendo.
+NOT_NAME_SUFFIX = re.compile(
+    r"(MENTOS?|[ÊÂ]NCIAS?|IDADES?|AÇÃO|AÇÕES|ÓRI[AO]S?|ATIV[AO]S?|[ÍÁ]VEIS|[ÍÁ]VEL|ISMO)$")
 
 # Palavras com maiúscula no início da frase que não fazem parte do nome.
 SENTENCE_STARTERS = frozenset("""
@@ -91,9 +100,21 @@ ROLE_BY_LABEL = {
     "interessado": "INTERESSADO", "interessada": "INTERESSADO", "testemunha": "TESTEMUNHA",
     "inventariante": "INVENTARIANTE", "outorgante": "OUTORGANTE",
     "outorgado": "OUTORGADO", "outorgada": "OUTORGADO",
-    "pai": None, "mãe": None,  # parentesco: nome detectado, sem papel processual
+    # Parentesco e sucessões: o nome é detectado, sem papel processual (ANON-011).
+    **{label: None for label in (
+        "pai", "mãe", "avó", "avô", "tia", "tio", "genitor", "genitora", "cônjuge",
+        "companheiro", "companheira", "esposa", "marido", "herdeiro", "herdeira",
+        "falecido", "falecida", "falecimento de", "neto", "neta", "sobrinho", "sobrinha",
+        "irmão", "irmã", "filho", "filha", "enteado", "enteada", "madrasta", "padrasto",
+        "curador", "curadora", "tutor", "tutora", "menor",
+    )},
 }
 PERSON_PREFIXES = frozenset({"PESSOA", "ADVOGADO"} | {r for r in ROLE_BY_LABEL.values() if r})
+# Todos os tipos de placeholder que o app gera (para consertar os que o MinerU deforma).
+PLACEHOLDER_PREFIXES = PERSON_PREFIXES | {
+    "CPF", "CNPJ", "RG", "EMAIL", "PERFIL", "TELEFONE", "CEP", "ENDERECO", "CONTA", "OAB",
+    "PLACA", "PIS", "CNH", "EMPRESA", "OCULTO", "IMAGEM",
+}
 _LABELS_RE = "(?i:" + "|".join(sorted(ROLE_BY_LABEL, key=len, reverse=True)) + ")"
 
 
@@ -334,6 +355,17 @@ class Anonymizer:
 
         return re.sub(pattern, replace, text)
 
+    PROFILE_PATTERN = re.compile(r"(?<![\w.@])@[A-Za-z0-9_](?:[A-Za-z0-9_.]{1,28}[A-Za-z0-9_])(?![\w@])")
+
+    def _anonymize_profiles(self, text: str) -> str:
+        """Perfis de rede social ("@usuario"), depois dos e-mails (ANON-010)."""
+        def replace(match: re.Match) -> str:
+            if self._is_in_protected_range(match.start()):
+                return match.group(0)
+            return self._create_placeholder("PERFIL", match.group(0))
+
+        return self.PROFILE_PATTERN.sub(replace, text)
+
     def _anonymize_cep(self, text: str) -> str:
         """Anonimiza CEPs."""
         pattern = CEP_PATTERN
@@ -439,8 +471,9 @@ class Anonymizer:
             return replace(match)
 
         def replace_caps(match: re.Match) -> str:
-            if LEGAL_CAPS_TERMS.intersection(match.group("name").split()):
-                return match.group(0)  # título ou cabeçalho jurídico
+            words = match.group("name").split()
+            if LEGAL_CAPS_TERMS.intersection(words) or any(NOT_NAME_SUFFIX.search(w) for w in words):
+                return match.group(0)  # título ou trecho jurídico em maiúsculas
             return replace(match)
 
         self._collect_roles(text, name_group)
@@ -586,6 +619,10 @@ class Anonymizer:
         self._protected_ranges = self._find_protected_ranges(result)
         result = self._anonymize_email(result)
         stats["email"] = self._counters.get("EMAIL", 0)
+
+        self._protected_ranges = self._find_protected_ranges(result)
+        result = self._anonymize_profiles(result)
+        stats["perfil"] = self._counters.get("PERFIL", 0)
 
         self._protected_ranges = self._find_protected_ranges(result)
         result = self._anonymize_phone(result)

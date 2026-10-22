@@ -229,3 +229,27 @@ def test_janela_principal_leva_a_opcao_de_docx_ao_pipeline(app, tmp_path, monkey
     window._chk_mineru_docs.setChecked(True)
     window._start_processing()
     assert captured["mineru_documents"] is True
+
+
+def test_botoes_da_conclusao_refletem_os_arquivos_gerados(app, tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from PySide6.QtGui import QDesktopServices
+
+    from ui.main_window import MainWindow
+
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()) or True)
+    md = tmp_path / "peticao.md"
+    md.write_text("# Petição", encoding="utf-8")
+    window = MainWindow(MagicMock())
+    window._start_time = 0
+
+    window._on_result({"markdown": str(md), "output_dir": str(tmp_path)})  # sem _anon.md
+
+    assert window._open_md_btn.isEnabled()
+    assert not window._open_anon_btn.isEnabled()
+    assert "anonimizado" in window._open_anon_btn.toolTip()
+    window._open_output_folder()
+    window._open_markdown()
+    assert opened == [str(tmp_path), str(md)]

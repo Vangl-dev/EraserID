@@ -103,8 +103,9 @@ def test_scanned_page_is_refused_without_ocr(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract não instalado")
-def test_text_layer_over_large_image_is_read_by_ocr(tmp_path):
-    # Digitalizado com camada de texto: a imagem também tem o dado, então a página vai ao OCR.
+def test_text_over_large_blank_image_skips_ocr(tmp_path):
+    # Imagem grande sem texto (timbre, fundo): o texto digital é tarjado direto e o OCR é pulado
+    # (PERF-2). Imagem com texto é coberta em test_redact_ocr.py.
     source = tmp_path / "ocr.pdf"
     with fitz.open() as doc:
         page = doc.new_page()
@@ -114,7 +115,8 @@ def test_text_layer_over_large_image_is_read_by_ocr(tmp_path):
 
     result = redact_pdf(source, tmp_path / "tarjado.pdf")
 
-    assert result.ocr_pages == [1]
+    assert result.ocr_pages == []
+    assert result.image_pages == [1]
     assert CPF not in _text(result.pdf_path)
 
 

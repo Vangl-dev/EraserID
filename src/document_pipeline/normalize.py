@@ -26,6 +26,26 @@ class NormalizationError(Exception):
 
 # --- Limpeza de artefatos do MinerU (etapa 4) ------------------------------
 
+LOOSE_PLACEHOLDER = re.compile(r"\[\s*([A-Za-z]{2,})\s*_\s*(\d{1,3})\s*\]")
+
+
+def fix_placeholders(markdown: str) -> str:
+    """Conserta placeholders que o MinerU leu deformados (MD-4).
+
+    "[PEssoA_003]" vira "[PESSOA_003]" e "[TELEFONE_02]" vira "[TELEFONE_002]".
+    Só tipos que o app gera são consertados.
+    """
+    from src.document_pipeline.anonymize import PLACEHOLDER_PREFIXES
+
+    def replace(match: re.Match) -> str:
+        prefix = match.group(1).upper()
+        if prefix not in PLACEHOLDER_PREFIXES:
+            return match.group(0)
+        return f"[{prefix}_{int(match.group(2)):03d}]"
+
+    return LOOSE_PLACEHOLDER.sub(replace, markdown)
+
+
 PROSE_FENCE_PATTERN = re.compile(r"```(?:txt|text|plaintext)?[ \t]*\n(.*?)\n?```", re.DOTALL)
 REPEATED_PLACEHOLDER_PATTERN = re.compile(r"(\[[A-Z]+_\d+\])(?:[ \t]*\1)+")
 PAGE_NUMBER_PATTERN = re.compile(
@@ -74,6 +94,63 @@ def fix_empty_table_headers(markdown: str) -> str:
             continue
         result.append(lines[i])
         i += 1
+    return "\n".join(result)
+
+
+# Numerais romanos em caracteres unicode ("Ⅲ"), que o MinerU às vezes produz.
+_ROMAN_NUMERALS = str.maketrans({
+    "Ⅰ": "I", "Ⅱ": "II", "Ⅲ": "III", "Ⅳ": "IV", "Ⅴ": "V", "Ⅵ": "VI", "Ⅶ": "VII", "Ⅷ": "VIII",
+    "Ⅸ": "IX", "Ⅹ": "X", "Ⅺ": "XI", "Ⅻ": "XII", "ⅰ": "i", "ⅱ": "ii", "ⅲ": "iii", "ⅳ": "iv",
+    "ⅴ": "v", "ⅵ": "vi", "ⅶ": "vii", "ⅷ": "viii", "ⅸ": "ix", "ⅹ": "x",
+})
+# Acima disso, uma linha "#" é um bloco (ex.: cabeçalho do tribunal), não um título.
+MAX_HEADING_CHARS = 100
+_SPECIAL_LINE = re.compile(r"^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|[|<>]|```|---|<!--)")
+
+
+def fix_mineru_artifacts(markdown: str) -> str:
+    """Corrige artefatos do MinerU em texto corrido (MD-3).
+
+    "R\\$" vira "R$", numerais romanos unicode viram letras, ": :" vira ":",
+    espaços duplicados somem e "#" com bloco longo vira parágrafo. Tabelas,
+    HTML e blocos de código não são alterados.
+    """
+    lines, in_code = [], False
+    for line in markdown.split("\n"):
+        stripped = line.lstrip()
+        if stripped.startswith("```"):
+            in_code = not in_code
+        if in_code or stripped.startswith(("|", "<", "```")):
+            lines.append(line)
+            continue
+        # "ⅢI": o MinerU usa o símbolo e repete letras romanas; vale o símbolo.
+        line = re.sub(r"([\u2160-\u217f])[IVXivx]+(?=\s|$)", r"\1", line)
+        line = line.replace("\\$", "$").translate(_ROMAN_NUMERALS)
+        line = re.sub(r":\s*:", ":", line)
+        line = re.sub(r"(?<=\S) {2,}(?=\S)", " ", line)
+        heading = re.match(r"^#{1,6}\s+(.*)$", line)
+        if heading and len(heading.group(1)) > MAX_HEADING_CHARS:
+            line = heading.group(1)
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def join_wrapped_lines(markdown: str) -> str:
+    """Junta parágrafos quebrados no meio pelo MinerU (MD-3).
+
+    Junta quando a linha não termina em pontuação final e a seguinte começa com
+    letra minúscula. Títulos, listas, tabelas, HTML e marcadores ficam como estão.
+    """
+    lines = markdown.split("\n")
+    result: list[str] = []
+    for line in lines:
+        previous = result[-1] if result else ""
+        if (previous.strip() and line[:1].islower()
+                and not _SPECIAL_LINE.match(previous)
+                and not re.search(r"[.!?:;]\s*$", previous)):
+            result[-1] = previous.rstrip() + " " + line.strip()
+        else:
+            result.append(line)
     return "\n".join(result)
 
 
@@ -438,9 +515,12 @@ def normalize_markdown(markdown: str) -> str:
     try:
         result = normalize_line_breaks(markdown)
         result = unwrap_prose_code_blocks(result)
+        result = fix_placeholders(result)
         result = collapse_repeated_placeholders(result)
         result = remove_repeated_page_lines(result)
         result = fix_empty_table_headers(result)
+        result = fix_mineru_artifacts(result)
+        result = join_wrapped_lines(result)
         result = normalize_headings(result)
         result = normalize_lists(result)
         result = normalize_code_blocks(result)

@@ -35,6 +35,14 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Correções do segundo teste real
+
+- OCR só na imagem: o texto digital é tirado de uma cópia antes da leitura, imagem sem tinta (timbre claro) não passa pelo Tesseract e as páginas são lidas em paralelo (PERF-2)
+- Placeholders deformados pelo MinerU (`[PEssoA_003]`) são consertados, e a restauração volta a funcionar (MD-4)
+- Limpeza do Markdown: `R\$`, numerais romanos unicode, ": :", espaços duplos, títulos longos demais, parágrafos quebrados (MD-3)
+- Trechos jurídicos em maiúsculas não viram mais PESSOA (ANON-009); perfis "@usuario" viram `[PERFIL_n]` (ANON-010); nomes após parentesco são detectados (ANON-011)
+- Botões "Abrir Anonimizado" e "Abrir Pasta": desativados com dica quando o arquivo não existe, abertos pelo Qt (Wayland) e com aviso de falha (BUG-014)
+
 ### Correções do teste real (REAL-1)
 
 - Números de documento (CPF, CNPJ, RG, CEP, telefone, conta) não são mais detectados dentro de códigos maiores: protocolo do e-SAJ e número do processo sem pontuação deixavam de bloquear o envio

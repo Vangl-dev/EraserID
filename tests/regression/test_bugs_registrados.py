@@ -259,7 +259,7 @@ def test_registro_lista_todos_os_ids_testados_aqui():
     """Todo ID usado nesta suíte precisa existir em docs/BUGS.md."""
     registry = (Path(__file__).parents[2] / "docs" / "BUGS.md").read_text(encoding="utf-8")
     for bug_id in ("SEC-003", "SEC-004", "SEC-007", "ANON-001", "ANON-003",
-                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1", "REAL-1", "OBS-2", "BUG-011", "SEC-010", "MD-1", "BUG-012", "MD-2", "BUG-013", "SEC-011", "SEC-012", "OCR-1", "OCR-2"):
+                   "OBS-1", "OBS-3", "OBS-4", "OBS-5", "OBS-7", "ANON-004", "ANON-002", "ANON-007", "PERF-1", "REAL-1", "MD-4", "ANON-009", "ANON-010", "ANON-011", "MD-3", "BUG-014", "PERF-2", "OBS-2", "BUG-011", "SEC-010", "MD-1", "BUG-012", "MD-2", "BUG-013", "SEC-011", "SEC-012", "OCR-1", "OCR-2"):
         assert f"**{bug_id}**" in registry, bug_id
 
 
@@ -621,3 +621,88 @@ def test_real_1_peticao_esaj_com_timbre_e_tarjada_sem_bloqueio(tmp_path):
         assert dado not in final, dado
     for publico in ("WJMJ12345678901", "7654321-00.2025.8.26.0100", "76543210020258260100"):
         assert publico in final, publico  # protocolo e processo ficam
+
+
+# --- Segundo teste real (contestação, Vara da Família) --------------------------
+
+
+def test_md_4_placeholder_deformado_pelo_mineru_e_consertado():
+    from src.document_pipeline.normalize import fix_placeholders
+
+    texto = "ajuizada por [PEssoA_003] , contato (11) [TELEFONE_02] e [ PESSOA _ 7 ]; ver [SECAO_1]."
+    assert fix_placeholders(texto) == (
+        "ajuizada por [PESSOA_003] , contato (11) [TELEFONE_002] e [PESSOA_007]; ver [SECAO_1].")
+
+
+def test_md_4_restauracao_funciona_depois_do_mineru_deformar(tmp_path, monkeypatch):
+    from src.core.models.document import DocumentResult
+    from src.services.pipeline_engine import PipelineEngine
+
+    engine = PipelineEngine(MagicMock(), MagicMock(), MagicMock(), MagicMock())
+    source = tmp_path / "contestacao.pdf"
+    source.touch()
+    converted = DocumentResult(original_path=source,
+                               content="<!-- PAGE:1 -->\n\nAjuizada por [PEssoA_003] contra o réu.",
+                               mapping={"MARIANA SOUZA FERREIRA": "[PESSOA_003]"})
+    monkeypatch.setattr(engine, "_run_conversion", lambda *_: converted)
+
+    engine._run_official_pipeline(source, {"conversion_engine": "mineru", "output_path": tmp_path,
+                                           "exports": {"markdown": True, "anonymized": True}})
+
+    assert "MARIANA SOUZA FERREIRA" in (tmp_path / "contestacao.md").read_text(encoding="utf-8")
+    assert "[PESSOA_003]" in (tmp_path / "contestacao_anon.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("titulo", [
+    "AGRAVO DE INSTRUMENTO - REGULAMENTAÇÃO DE GUARDA E VISITAS - TUTELA DE URGÊNCIA",
+    "INSURGÊNCIA DO AUTOR CONTRA O REGIME DE CONVIVÊNCIA FIXADO",
+    "NECESSIDADE DE DILAÇÃO PROBATÓRIA",
+    "AÇÃO DE REGULAMENTAÇÃO DE GUARDA, VISITAS, E OFERTA DE ALIMENTOS",
+    "DA PRESERVAÇÃO DO VÍNCULO PATERNO",
+    "ACOLHIMENTO PARCIAL DA PRETENSÃO",
+])
+def test_anon_009_trecho_juridico_em_maiusculas_nao_vira_pessoa(titulo):
+    assert anonymize_markdown(titulo).content == titulo
+
+
+@pytest.mark.parametrize("texto, nome", [
+    ("assinado por MARIA DA CONCEIÇÃO SANTOS em juízo", "MARIA DA CONCEIÇÃO SANTOS"),
+    ("assinado por JOÃO DE ASSUNÇÃO PEREIRA em juízo", "JOÃO DE ASSUNÇÃO PEREIRA"),
+    ("compareceu ZENWAL MONTALVO TORDESI à audiência", "ZENWAL MONTALVO TORDESI"),
+])
+def test_anon_009_nomes_em_maiusculas_continuam_detectados(texto, nome):
+    assert nome not in anonymize_markdown(texto).content
+
+
+@pytest.mark.parametrize("texto, perfil", [
+    ("siga @pavani_adv no Instagram", "@pavani_adv"),
+    ("perfil @fulano.silva", "@fulano.silva"),
+])
+def test_anon_010_perfil_de_rede_social_e_anonimizado(texto, perfil):
+    content = anonymize_markdown(texto).content
+    assert perfil not in content and "[PERFIL_001]" in content
+
+
+def test_anon_010_email_continua_sendo_email():
+    content = anonymize_markdown("e-mail contato@exemplo.com.br").content
+    assert "[EMAIL_001]" in content and "PERFIL" not in content
+
+
+@pytest.mark.parametrize("texto, nome", [
+    ("após o falecimento de Zenwal Montalvo Tordesi, avó materna", "Zenwal Montalvo Tordesi"),
+    ("a genitora Beatriz Nogueira Prado manifestou", "Beatriz Nogueira Prado"),
+    ("sua tia Odete Ramalho Siqueira cuida do menor", "Odete Ramalho Siqueira"),
+    ("o cônjuge Zenwal Montalvo Tordesi declarou", "Zenwal Montalvo Tordesi"),
+    ("herdeira: Odete Ramalho Siqueira, brasileira", "Odete Ramalho Siqueira"),
+])
+def test_anon_011_nome_apos_parentesco_e_anonimizado(texto, nome):
+    assert nome not in anonymize_markdown(texto).content
+
+
+@pytest.mark.parametrize("texto", [
+    "a genitora do menor manifestou o desejo",
+    "sua tia materna, especialmente diante da situação",
+    "o convívio paterno é essencial",
+])
+def test_anon_011_parentesco_sem_nome_nao_muda_nada(texto):
+    assert anonymize_markdown(texto).content == texto
