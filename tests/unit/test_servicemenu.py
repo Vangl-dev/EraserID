@@ -48,3 +48,28 @@ def test_lancador_abre_a_janela_do_dolphin_com_o_arquivo(tmp_path):
         assert run(["--gui", "--anonymize", str(source)]) == 0
 
     assert gui.call_args.args[0] == ["--anonymize", str(source)]
+
+
+def _install(script: str, home: Path) -> None:
+    import os
+    import subprocess
+
+    subprocess.run(["bash", str(ROOT / "packaging" / "linux" / script)], check=True,
+                   capture_output=True, env={**os.environ, "HOME": str(home)})
+
+
+def test_bug_015_instalador_do_dolphin_aponta_para_o_lancador_que_existe(tmp_path):
+    _install("install-servicemenu.sh", tmp_path)
+
+    installed = (tmp_path / ".local/share/kio/servicemenus/EraserID.desktop").read_text()
+    commands = [l.split("=", 1)[1].split()[0] for l in installed.splitlines() if l.startswith("Exec=")]
+    assert commands and all(Path(c).is_file() for c in commands), commands
+
+
+def test_bug_015_instalador_do_menu_de_aplicativos_aponta_para_o_projeto(tmp_path):
+    _install("install.sh", tmp_path)
+
+    installed = (tmp_path / ".local/share/applications/eraserid.desktop").read_text()
+    assert f'Exec=bash "{ROOT}/run.sh"' in installed
+    assert f"Path={ROOT}" in installed
+    assert (tmp_path / ".local/share/icons/hicolor/256x256/apps/eraserid.png").is_file()

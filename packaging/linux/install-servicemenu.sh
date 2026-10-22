@@ -3,7 +3,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"  # o script fica em packaging/linux
 TEMPLATE="$SCRIPT_DIR/eraserid-servicemenu.desktop"
 TARGET_DIR="$HOME/.local/share/kio/servicemenus"
 TARGET_FILE="$TARGET_DIR/EraserID.desktop"

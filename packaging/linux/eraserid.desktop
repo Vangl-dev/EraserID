@@ -4,12 +4,12 @@ Type=Application
 
 Name=EraserID
 GenericName=Anonimizador de Documentos
-Comment=Anonimização documental para IA e RAG
+Comment=Processos em Markdown sem dados pessoais, para IA
 
-Exec=bash /home/vanessa/Projetos/EraserID/run.sh
-Path=/home/vanessa/Projetos/EraserID
+Exec=bash "__PROJECT_DIR__/run.sh"
+Path=__PROJECT_DIR__
 
-Icon=/home/vanessa/Projetos/EraserID/resources/icon256.png
+Icon=eraserid
 
 Terminal=false
 StartupNotify=true

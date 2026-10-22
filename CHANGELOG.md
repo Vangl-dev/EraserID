@@ -35,6 +35,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja
 - `documento.md` é restaurado localmente a partir do mapeamento (nomes em maiúsculas)
 
+### Instalação no Linux
+
+- Menu do Dolphin aparece só para os formatos aceitos (PDF, DOCX, DOTX, DOCM, DOC, ODT, OTT, RTF, TXT, HTML) e usa ícone de cadeado em "Converter e anonimizar"
+- Instaladores corrigidos: pasta do projeto calculada certo e atalho do menu de aplicativos gerado a partir de modelo, sem caminhos fixos de usuário (BUG-015)
+
 ### Correções do segundo teste real
 
 - OCR só na imagem: o texto digital é tirado de uma cópia antes da leitura, imagem sem tinta (timbre claro) não passa pelo Tesseract e as páginas são lidas em paralelo (PERF-2)
