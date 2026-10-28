@@ -73,6 +73,9 @@ class RedactionResult:
     manual_areas: int = 0
     image_pages: list[int] = field(default_factory=list)  # 1-based
     ocr_pages: list[int] = field(default_factory=list)  # 1-based: lidas por OCR
+    # Palavras do OCR do original (contêm dados pessoais: só em memória). Reaproveitadas
+    # quando a revisão pede outra tarja do mesmo arquivo, sem ler as páginas de novo.
+    ocr_words: dict = field(default_factory=dict, repr=False)
 
     def summary(self) -> dict:
         """Resumo sem dados pessoais, seguro para metadados e logs."""
@@ -423,8 +426,11 @@ def verify_redaction(pdf_path: Path, mapping: dict[str, str], ocr_pages=(),
 
 
 def _redact_file(source: Path, destination: Path, extra_names=(), manual_areas=(),
-                 progress=None) -> dict:
-    """Tarja ``source`` em ``destination``, sem conferir. Usado pela tarja e pelo diagnóstico."""
+                 progress=None, ocr_words=None) -> dict:
+    """Tarja ``source`` em ``destination``, sem conferir. Usado pela tarja e pelo diagnóstico.
+
+    ``ocr_words`` é o OCR já feito deste mesmo ``source`` (``RedactionResult.ocr_words``).
+    """
     if source.suffix.lower() != ".pdf":
         raise RedactionUnsupportedError(
             f"Proteção de dados: o formato {source.suffix or '(sem extensão)'} ainda não "
@@ -447,7 +453,8 @@ def _redact_file(source: Path, destination: Path, extra_names=(), manual_areas=(
             )
         pages = list(doc)
         image_pages = [page.number + 1 for page in pages if page.get_images()]
-        ocr_words = read_pages([pages[index] for index in ocr_pages], progress, "ocr")
+        if ocr_words is None:
+            ocr_words = read_pages([pages[index] for index in ocr_pages], progress, "ocr")
         # Imagem sem texto (timbre claro, foto): não conta como página lida por OCR, e a
         # conferência não precisa lê-la de novo. Ela segue listada em image_pages.
         ocr_pages = [index for index in ocr_pages if ocr_words.get(index)]
@@ -473,18 +480,20 @@ def _redact_file(source: Path, destination: Path, extra_names=(), manual_areas=(
 
 
 def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=(),
-               progress=None) -> RedactionResult:
+               progress=None, ocr_words=None) -> RedactionResult:
     """Gera em ``destination`` uma cópia tarjada de ``source``.
 
     ``extra_names`` (nomes marcados na revisão) entram como PESSOA no
     mapeamento; ``manual_areas`` (``review.ManualArea``) são tarjadas por inteiro.
     ``progress(etapa, dados)`` recebe o andamento do OCR ("ocr" e "ocr_check").
+    ``ocr_words`` (de uma tarja anterior do mesmo ``source``) evita ler o original
+    de novo; a conferência do arquivo final continua lendo tudo por OCR.
 
     Raises:
         RedactionUnsupportedError: documento que não pode ser tarjado.
         RedactionLeakError: a conferência encontrou dados no arquivo final.
     """
-    done = _redact_file(source, destination, extra_names, manual_areas, progress)
+    done = _redact_file(source, destination, extra_names, manual_areas, progress, ocr_words)
     mapping, ocr_pages = done["mapping"], done["ocr_pages"]
 
     leaks, missing = verify_redaction(destination, mapping, ocr_pages, progress)
@@ -502,7 +511,7 @@ def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=(),
         pdf_path=destination, mapping=mapping, pages=done["page_count"],
         redactions=done["redactions"], missing_placeholders=missing,
         manual_areas=len(manual_areas), image_pages=done["image_pages"],
-        ocr_pages=[index + 1 for index in ocr_pages],
+        ocr_pages=[index + 1 for index in ocr_pages], ocr_words=done["ocr_words"],
     )
     logger.info("Tarja concluída: %s", result.summary())
     return result

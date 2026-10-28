@@ -74,8 +74,56 @@ def test_large_pdf_has_one_marker_per_page_and_reports_outer_ranges(monkeypatch,
         line for line in result.splitlines() if line.startswith("<!-- PAGE:")
     ]
     assert [data["page_range"] for stage, data in events if stage == "chunk"] == ["1-20", "21-40", "41-41"]
-    # Cada envio é um PDF de uma página só, na ordem certa: o documento inteiro nunca é reenviado.
-    assert uploaded == [(1, f"Página {page}", None) for page in range(1, 42)]
+    # Cada envio é um PDF de uma página só: o documento inteiro nunca é reenviado. As páginas
+    # vão em paralelo, então a ordem de envio varia; a do Markdown não (conferida acima).
+    assert sorted(uploaded, key=lambda item: int(item[1].split()[1])) == [
+        (1, f"Página {page}", None) for page in range(1, 42)
+    ]
+
+
+def test_paginas_vao_ao_mineru_ate_dez_por_vez_e_o_markdown_fica_em_ordem(monkeypatch, tmp_path):
+    import threading
+    import time
+
+    client = MinerUClient(api_key="test")
+    monkeypatch.setattr(client, "_page_count", lambda _: 20)
+    lock, running, peak = threading.Lock(), [0], [0]
+
+    def fake_convert_range(page_file, page_range=None):
+        with lock:
+            running[0] += 1
+            peak[0] = max(peak[0], running[0])
+        with fitz.open(page_file) as doc:
+            text = doc[0].get_text().strip()
+        time.sleep(0.05)
+        with lock:
+            running[0] -= 1
+        return text
+
+    monkeypatch.setattr(client, "_convert_range", fake_convert_range)
+
+    result = client._convert_paginated_pdf(_multi_page_pdf(tmp_path / "vinte.pdf", 20))
+
+    assert peak[0] == MinerUClient.PARALLEL_PAGES == 10
+    assert [line for line in result.splitlines() if line.startswith("Página")] == [
+        f"Página {page}" for page in range(1, 21)
+    ]
+
+
+def test_falha_numa_pagina_interrompe_o_envio_e_apaga_as_copias(monkeypatch, tmp_path):
+    client = MinerUClient(api_key="test")
+    monkeypatch.setattr(client, "_page_count", lambda _: 20)
+    workdirs = set()
+
+    def fake_convert_range(page_file, page_range=None):
+        workdirs.add(page_file.parent)
+        raise MinerUAPIError("falha simulada")
+
+    monkeypatch.setattr(client, "_convert_range", fake_convert_range)
+
+    with pytest.raises(MinerUAPIError, match="falha simulada"):
+        client._convert_paginated_pdf(_multi_page_pdf(tmp_path / "vinte.pdf", 20))
+    assert workdirs and not any(path.exists() for path in workdirs)
 
 
 def test_upload_name_never_reveals_original_file_name():

@@ -9,6 +9,7 @@ import tempfile
 import time
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from enum import Enum
 from io import BytesIO
 from pathlib import Path
@@ -82,6 +83,7 @@ class MinerUClient:
         ".tiff", ".tif",
     })
     PAGE_LIMIT = 20
+    PARALLEL_PAGES = 10  # páginas enviadas ao mesmo tempo
     MAX_RETRIES = 3
     RETRY_BASE_DELAY = 1.0  # segundos
 
@@ -371,6 +373,8 @@ class MinerUClient:
         cada trecho, cada página é enviada individualmente, como um PDF de uma
         página só (o documento inteiro não é reenviado a cada página); os grupos
         de no máximo ``PAGE_LIMIT`` páginas continuam sendo reportados como faixas.
+        Até ``PARALLEL_PAGES`` páginas são enviadas ao mesmo tempo; o Markdown
+        fica na ordem das páginas.
         """
         total_pages = self._page_count(file_path)
         ranges = [f"{start}-{min(start + self.PAGE_LIMIT - 1, total_pages)}"
@@ -381,15 +385,25 @@ class MinerUClient:
             for index, chunk_range in enumerate(ranges, 1):
                 start, end = (int(value) for value in chunk_range.split("-", 1))
                 self._emit("chunk", current=index, total=len(ranges), page_range=chunk_range)
+                # Os arquivos de uma página são gerados aqui, fora das threads:
+                # o PyMuPDF não pode ser usado por várias threads ao mesmo tempo.
+                page_files = {}
                 for page in range(start, end + 1):
-                    page_file = Path(workdir) / f"{uuid.uuid4().hex}.pdf"
+                    page_files[page] = Path(workdir) / f"{uuid.uuid4().hex}.pdf"
                     with fitz.open() as single:
                         single.insert_pdf(source, from_page=page - 1, to_page=page - 1)
-                        single.save(page_file, garbage=4, deflate=True)
-                    try:
-                        parts.append(f"<!-- PAGE:{page} -->\n\n{self._convert_range(page_file)}")
-                    finally:
-                        page_file.unlink(missing_ok=True)
+                        single.save(page_files[page], garbage=4, deflate=True)
+                pool = ThreadPoolExecutor(max_workers=self.PARALLEL_PAGES)
+                try:
+                    futures = {page: pool.submit(self._convert_range, path)
+                               for page, path in page_files.items()}
+                    for page, future in futures.items():
+                        parts.append(f"<!-- PAGE:{page} -->\n\n{future.result()}")
+                finally:
+                    # Se uma página falhar, as que ainda não começaram não são enviadas.
+                    pool.shutdown(wait=True, cancel_futures=True)
+                    for path in page_files.values():
+                        path.unlink(missing_ok=True)
         return "\n\n---\n\n".join(parts)
 
     def convert(self, file_path: Path) -> str:
@@ -460,6 +474,7 @@ class MinerUEngine:
                 file_path, workdir / f"{uuid.uuid4().hex}.pdf",
                 extra_names=decision.extra_names, manual_areas=decision.manual_areas,
                 progress=self._client_options.get("progress_callback"),
+                ocr_words=redaction.ocr_words,  # o original não mudou: não lê de novo
             )
         return redaction
 

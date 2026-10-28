@@ -181,3 +181,26 @@ def test_sec_012_nome_marcado_na_revisao_nao_vai_para_o_mineru(tmp_path, monkeyp
 
     assert "Zenwal" not in sent["text"] and CPF not in sent["text"]
     assert result.mapping["ZENWAL MONTALVO TORDESI"].startswith("[PESSOA_")
+
+
+def test_nova_tarja_da_revisao_reaproveita_o_ocr_do_original(tmp_path, monkeypatch):
+    from src.engines import mineru_engine
+    from src.engines.mineru_engine import MinerUEngine
+
+    _capture_upload(monkeypatch)
+    calls = []
+    original_redact = mineru_engine.redact_pdf
+
+    def spy(*args, **kwargs):
+        result = original_redact(*args, **kwargs)
+        calls.append((kwargs.get("ocr_words"), result.ocr_words))
+        return result
+
+    monkeypatch.setattr(mineru_engine, "redact_pdf", spy)
+    review = lambda request: ReviewDecision.approve(extra_names=["Zenwal Montalvo Tordesi"])
+
+    MinerUEngine(review_callback=review).convert(_engine_pdf(tmp_path))
+
+    assert len(calls) == 2
+    assert calls[0][0] is None  # a primeira tarja lê o original
+    assert calls[1][0] is calls[0][1]  # a segunda usa a mesma leitura

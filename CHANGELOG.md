@@ -32,6 +32,11 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 - Opção "Só converter" para PDF sem dados pessoais (livros, manuais): vai ao MinerU sem tarja, só depois de confirmação, e gera só o Markdown. A janela de progresso a oferece quando a conferência bloqueia o envio; no CLI, `--so-converter --confirmar` (DECISION-020)
 
+### Velocidade
+
+- As páginas vão ao MinerU até 10 de cada vez, em vez de uma por uma; o Markdown continua na ordem das páginas e, se uma página falhar, as que ainda não começaram não são enviadas
+- Quando a revisão pede outra tarja (nome ou área marcados), as páginas digitalizadas do original não são lidas de novo por OCR; a conferência do arquivo final continua lendo tudo
+
 ### Anonimização
 
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja

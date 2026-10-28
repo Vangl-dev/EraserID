@@ -114,3 +114,28 @@ def test_digitalizado_e_tarjado_na_imagem_e_conferido_por_ocr(tmp_path):
     assert result.ocr_pages == [1, 2]
     assert ("ocr", {"current": 2, "total": 2}) in progress
     assert ("ocr_check", {"current": 2, "total": 2}) in progress
+
+
+@needs_tesseract
+def test_ocr_reaproveitado_nao_le_o_original_de_novo_mas_confere_o_final(tmp_path, monkeypatch):
+    from tests.fixtures.peticao_ficticia import build
+
+    scanned = _scanned_from(build(tmp_path / "digital.pdf"), tmp_path / "scan.pdf")
+    first = redact_pdf(scanned, tmp_path / "primeira.pdf")
+    stages = []
+    real_read = redact.read_pages
+
+    def counting_read(pages, progress=None, stage="ocr", **kwargs):
+        stages.append(stage)
+        return real_read(pages, progress, stage, **kwargs)
+
+    monkeypatch.setattr(redact, "read_pages", counting_read)
+
+    second = redact_pdf(scanned, tmp_path / "segunda.pdf", extra_names=["Contrato Fornecimento"],
+                        ocr_words=first.ocr_words)
+
+    assert stages == ["ocr_check"]  # só a conferência do arquivo final lê por OCR
+    assert second.ocr_pages == first.ocr_pages
+    final = _ocr_text(second.pdf_path).casefold()
+    for dado in ("MARIANA SOUZA FERREIRA", "123.456.789-09", "Rua das Acácias"):
+        assert dado.casefold() not in final, dado
