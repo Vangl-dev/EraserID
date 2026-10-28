@@ -30,6 +30,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Cada página é enviada uma única vez (antes, o documento inteiro era reenviado a cada página)
 - PDFs digitalizados são recusados; DOCX/ODT/TXT/HTML passam a ser convertidos localmente
 
+- Opção "Só converter" para PDF sem dados pessoais (livros, manuais): vai ao MinerU sem tarja, só depois de confirmação, e gera só o Markdown. A janela de progresso a oferece quando a conferência bloqueia o envio; no CLI, `--so-converter --confirmar` (DECISION-020)
+
 ### Anonimização
 
 - Nomes quebrados por texto justificado e e-mails/números partidos no fim da linha passam a ser detectados na tarja

@@ -494,7 +494,8 @@ def redact_pdf(source: Path, destination: Path, extra_names=(), manual_areas=(),
         raise RedactionLeakError(
             "Proteção de dados: a conferência encontrou dados pessoais no documento "
             f"tarjado ({counts}). O envio ao MinerU foi bloqueado. Para descobrir a causa "
-            "sem expor dados, rode: python cli.py --diagnostico ARQUIVO.pdf"
+            "sem expor dados, rode: python cli.py --diagnostico ARQUIVO.pdf. Se o documento "
+            "não tem dados pessoais (livro, manual), use a opção \"Só converter\"."
         )
 
     result = RedactionResult(

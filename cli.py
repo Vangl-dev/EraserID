@@ -90,6 +90,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Enviar também DOCX/ODT/DOC ao MinerU (tarjados e revisados). Padrão: conversão local.",
     )
     parser.add_argument(
+        "--so-converter",
+        action="store_true",
+        default=False,
+        help="PDF sem dados pessoais: enviar ao MinerU sem tarja e gerar só o Markdown "
+             "(exige --confirmar).",
+    )
+    parser.add_argument(
         "--gui",
         action="store_true",
         default=False,
@@ -154,6 +161,23 @@ def _review_callback(confirm: bool, extra_names: list[str]):
         return ReviewDecision.approve(extra_names=extra_names)
 
     return review
+
+
+def _process_convert_only(file_path: Path, output_dir: Path) -> None:
+    """PDF sem dados pessoais, confirmado com --confirmar: vai sem tarja (DECISION-020)."""
+    from src.bootstrap import create_services
+
+    print(f"Processando: {file_path.name}")
+    print("Modo: só converter (sem tarja, sem anonimização)")
+
+    create_services().process_file(file_path, "conversion", {
+        "conversion_engine": "mineru",
+        "convert_only": True,
+        "exports": {"markdown": True, "anonymized": False},
+        "output_path": output_dir,
+    })
+
+    _print_result(file_path, output_dir, "markdown")
 
 
 def _process_markdown(file_path: Path, output_dir: Path, review_callback=None,
@@ -274,6 +298,15 @@ def run(argv: list[str] | None = None) -> int:
 
     output_dir = Path(args.output).resolve() if args.output else None
 
+    if args.so_converter:
+        if not args.confirmar:
+            print("--so-converter envia o PDF sem tarja. Confirme que ele não tem dados "
+                  "pessoais rodando de novo com --confirmar. Nada foi enviado.")
+            return EXIT_AWAITING_CONFIRMATION
+        if any(f.suffix.lower() != ".pdf" for f in files):
+            print("Erro: --so-converter aceita só PDF.", file=sys.stderr)
+            return 1
+
     from src.document_pipeline.review import ReviewCancelled
 
     start = time.monotonic()
@@ -284,7 +317,9 @@ def run(argv: list[str] | None = None) -> int:
         file_output = output_dir or f.parent
 
         try:
-            if args.markdown:
+            if args.so_converter:
+                _process_convert_only(f, file_output)
+            elif args.markdown:
                 _process_markdown(f, file_output, review_callback=review,
                                   mineru_documents=args.mineru_docx)
             else:

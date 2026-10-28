@@ -108,6 +108,8 @@ class PipelineEngine:
 
         converted = self._run_conversion(file_path, config)
         progress = config.get("progress_callback")
+        if converted.metadata.get("convert_only"):
+            return self._save_converted_only(file_path, converted, config, progress)
         self._events.emit(EventType.DOCUMENT_PROCESSED,
                           {"file": file_path.name, "step": "normalization"},
                           source="PipelineEngine")
@@ -163,6 +165,24 @@ class PipelineEngine:
         result.metadata["output_dir"] = str(output_dir)
         return result
 
+    def _save_converted_only(self, file_path: Path, converted: DocumentResult,
+                             config: dict, progress) -> DocumentResult:
+        """Só converter (DECISION-020): grava o Markdown normalizado, sem anonimização."""
+        from src.document_pipeline.normalize import normalize_markdown
+
+        if progress:
+            progress("normalization", {})
+        content = normalize_markdown(converted.content)
+        output_dir = Path(config.get("output_path") or file_path.parent)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / f"{file_path.stem}.md").write_text(content, encoding="utf-8")
+        return DocumentResult(
+            original_path=file_path, content=content,
+            metadata={**converted.metadata, "output_dir": str(output_dir)},
+            anonymization_state=AnonymizationState.NOT_REQUESTED,
+            metrics=converted.metrics,
+        )
+
     def _run_conversion(
         self, file_path: Path, config: dict | None = None
     ) -> DocumentResult:
@@ -178,6 +198,7 @@ class PipelineEngine:
             mineru = MinerUEngine(
                 review_callback=(config or {}).get("review_callback"),
                 include_documents=(config or {}).get("mineru_documents", False),
+                convert_only=(config or {}).get("convert_only", False),
                 api_key=(config or {}).get("mineru_api_key"),
                 api_url=(config or {}).get("mineru_api_url"),
                 timeout=(config or {}).get("mineru_timeout", 60),

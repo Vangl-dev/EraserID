@@ -415,9 +415,13 @@ class MinerUEngine:
     """
 
     def __init__(self, review_callback: ReviewCallback | None = None,
-                 include_documents: bool = False, **client_options) -> None:
+                 include_documents: bool = False, convert_only: bool = False,
+                 **client_options) -> None:
         self._review = review_callback
         self._include_documents = include_documents
+        # "Só converter" (DECISION-020): o usuário confirmou que o PDF não tem dados
+        # pessoais; ele vai sem tarja, só com os metadados limpos.
+        self._convert_only = convert_only
         self._client_options = client_options
 
     @property
@@ -485,6 +489,17 @@ class MinerUEngine:
                 method_used=self.name),
         )
 
+    def _convert_unredacted(self, file_path: Path, workdir: Path) -> str:
+        """Só converter: envia uma cópia do PDF sem metadados, sem tarja."""
+        copy = workdir / f"{uuid.uuid4().hex}.pdf"
+        with fitz.open(file_path) as doc:
+            if doc.needs_pass:
+                raise ValueError("PDF protegido por senha não pode ser convertido.")
+            doc.set_metadata({})
+            doc.del_xml_metadata()
+            doc.save(copy, garbage=4, deflate=True)
+        return MinerUClient(**self._client_options).convert(copy)
+
     def convert(self, file_path: Path) -> DocumentResult:
         if not file_path.is_file():
             raise FileNotFoundError(f"Arquivo não encontrado: {file_path}")
@@ -494,18 +509,26 @@ class MinerUEngine:
                 raise ValueError(f"Formato não suportado pelo envio ao MinerU: {file_path.suffix}")
             return self._convert_document(file_path, started)
         progress = self._client_options.get("progress_callback")
-        if progress:
-            progress("redacting", {})
-        with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir:
-            redaction = redact_pdf(file_path, Path(workdir) / f"{uuid.uuid4().hex}.pdf",
-                                   progress=progress)
-            redaction = self._reviewed(file_path, redaction, Path(workdir))
-            content = MinerUClient(**self._client_options).convert(redaction.pdf_path)
+        if self._convert_only:
+            logger.info("Só converter: PDF enviado sem tarja, por escolha do usuário")
+            with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir:
+                content = self._convert_unredacted(file_path, Path(workdir))
+            mapping, metadata = {}, {"connector": self.name, "convert_only": True}
+        else:
+            if progress:
+                progress("redacting", {})
+            with tempfile.TemporaryDirectory(prefix="eraserid-") as workdir:
+                redaction = redact_pdf(file_path, Path(workdir) / f"{uuid.uuid4().hex}.pdf",
+                                       progress=progress)
+                redaction = self._reviewed(file_path, redaction, Path(workdir))
+                content = MinerUClient(**self._client_options).convert(redaction.pdf_path)
+            mapping = redaction.mapping
+            metadata = {"connector": self.name, "ocr_language": "pt", "ocr_enabled": True,
+                        "redaction": redaction.summary()}
         pages = content.count("<!-- PAGE:") or 1
         return DocumentResult(
-            original_path=file_path, content=content, mapping=redaction.mapping,
-            metadata={"connector": self.name, "ocr_language": "pt", "ocr_enabled": True,
-                      "redaction": redaction.summary()},
+            original_path=file_path, content=content, mapping=mapping,
+            metadata=metadata,
             metrics=ConversionMetrics(pages_detected=pages, pages_processed=pages,
                 characters_extracted=len(content), lines=content.count("\n") + 1,
                 words=len(content.split()), processing_time=time.monotonic() - started,

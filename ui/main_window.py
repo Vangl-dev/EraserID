@@ -318,9 +318,15 @@ class MainWindow(QWidget):
         self._chk_mineru_docs.setToolTip(
             "Desmarcado: DOCX, ODT e DOC são convertidos no computador, sem envio. "
             "Marcado: são tarjados, revisados e enviados ao MinerU, como o PDF.")
+        # Não é salvo nas preferências: volta desmarcado a cada abertura (DECISION-020).
+        self._chk_convert_only = QCheckBox("Só converter: PDF sem dados pessoais, enviado sem tarja")
+        self._chk_convert_only.setChecked(False)
+        self._chk_convert_only.setToolTip(
+            "Para livros, manuais e legislação. Gera só o Markdown, sem anonimização. "
+            "Nunca use em documentos de clientes.")
 
         for chk in [self._chk_md, self._chk_anon, self._chk_yaml, self._chk_diag,
-                    self._chk_mineru_docs]:
+                    self._chk_mineru_docs, self._chk_convert_only]:
             chk.setFont(get_font(10))
             chk.setStyleSheet(f"color: {Colors.TextSecondary.name()};")
             body_layout.addWidget(chk)
@@ -463,6 +469,14 @@ class MainWindow(QWidget):
             self.status_bar.set_status("✗ Arquivo não encontrado", True)
             return
 
+        convert_only = (self._chk_convert_only.isChecked()
+                        and self._current_file.suffix.lower() == ".pdf")
+        if convert_only:
+            from ui.progress_window import confirm_convert_only
+
+            if not confirm_convert_only(self):
+                return
+
         self._chunk_current = 0
         self._chunk_total = 0
         self._set_state(AppState.PROCESSING)
@@ -482,6 +496,7 @@ class MainWindow(QWidget):
             },
             "diagnostics": self._chk_diag.isChecked(),
             "mineru_documents": self._chk_mineru_docs.isChecked(),
+            "convert_only": convert_only,
             "output_path": self._get_output_dir(),
         }
 

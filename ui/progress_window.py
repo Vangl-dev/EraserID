@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
@@ -30,13 +31,31 @@ STAGE_LABELS = {
     "validation": "Validando...",
 }
 
+CONVERT_ONLY_WARNING = (
+    "O PDF será enviado ao MinerU como está, sem tarja e sem revisão.\n\n"
+    "Use só para documentos sem dados pessoais (livros, manuais, legislação). "
+    "Nunca use em peças, processos ou documentos de clientes.\n\n"
+    "O documento não tem dados pessoais?"
+)
+
+
+def confirm_convert_only(parent) -> bool:
+    """Confirmação humana do envio sem tarja (DECISION-020)."""
+    answer = QMessageBox.warning(
+        parent, "Só converter, sem tarja", CONVERT_ONLY_WARNING,
+        QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+    )
+    return answer == QMessageBox.Yes
+
 
 class ProcessingWorker(QThread):
     progress = Signal(str, dict)
     finished = Signal(bool, str, dict)
 
-    def __init__(self, file_path: Path, output_dir: Path, mode: str, review_callback=None) -> None:
+    def __init__(self, file_path: Path, output_dir: Path, mode: str, review_callback=None,
+                 convert_only: bool = False) -> None:
         super().__init__()
+        self._convert_only = convert_only
         self._file_path = file_path
         self._output_dir = output_dir
         self._mode = mode
@@ -47,14 +66,34 @@ class ProcessingWorker(QThread):
         self.progress.emit(stage, data)
 
     def run(self) -> None:
+        from src.document_pipeline.redact import RedactionLeakError
+
         try:
-            if self._mode == "markdown":
+            if self._convert_only:
+                self._run_convert_only()
+            elif self._mode == "markdown":
                 self._run_markdown()
             else:
                 self._run_anonymize()
             self.finished.emit(True, "", self._output_paths)
+        except RedactionLeakError as exc:
+            # A conferência bloqueou: o usuário pode decidir que o PDF não tem dados pessoais.
+            self.finished.emit(False, str(exc), {"can_convert_only": True})
         except Exception as exc:
             self.finished.emit(False, str(exc), {})
+
+    def _run_convert_only(self) -> None:
+        """PDF sem dados pessoais, confirmado pelo usuário: vai sem tarja (DECISION-020)."""
+        from src.bootstrap import create_services
+
+        create_services().process_file(self._file_path, "conversion", {
+            "conversion_engine": "mineru",
+            "convert_only": True,
+            "exports": {"markdown": True, "anonymized": False},
+            "output_path": self._output_dir,
+            "progress_callback": self._progress_callback,
+        })
+        self._output_paths = {"markdown": str(self._output_dir / f"{self._file_path.stem}.md")}
 
     def _run_markdown(self) -> None:
         """Só o Markdown original, pelo pipeline oficial (SEC-010: DOCX fica local)."""
@@ -93,17 +132,21 @@ class ProcessingWorker(QThread):
 
 class ProgressDialog(QDialog):
     def __init__(
-        self, file_path: Path, output_dir: Path, mode: str
+        self, file_path: Path, output_dir: Path, mode: str, convert_only: bool = False
     ) -> None:
         super().__init__()
         self._file_path = file_path
         self._output_dir = output_dir
         self._mode = mode
+        self._convert_only = convert_only
         self._worker: ProcessingWorker | None = None
         self._auto_close_timer = QTimer(self)
         self._auto_close_timer.setSingleShot(True)
         self._auto_close_timer.timeout.connect(self.accept)
         self._setup_ui()
+        if convert_only and not confirm_convert_only(self):
+            self._on_finished(False, "Nada foi enviado ao MinerU.", {})
+            return
         self._start_processing()
 
     def _setup_ui(self) -> None:
@@ -147,6 +190,13 @@ class ProgressDialog(QDialog):
 
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
+        self._btn_convert_only = QPushButton("Só converter (sem tarja)")
+        self._btn_convert_only.setToolTip(
+            "Para documentos sem dados pessoais: envia o PDF ao MinerU sem tarja."
+        )
+        self._btn_convert_only.clicked.connect(self._on_convert_only)
+        self._btn_convert_only.hide()
+        btn_layout.addWidget(self._btn_convert_only)
         self._btn_close = QPushButton("Fechar")
         self._btn_close.setFixedWidth(80)
         self._btn_close.clicked.connect(self._on_close)
@@ -167,6 +217,7 @@ class ProgressDialog(QDialog):
         self._worker = ProcessingWorker(
             self._file_path, self._output_dir, self._mode,
             review_callback=self._review_bridge.callback,
+            convert_only=self._convert_only,
         )
         self._worker.progress.connect(self._on_progress)
         self._worker.finished.connect(self._on_finished)
@@ -201,6 +252,21 @@ class ProgressDialog(QDialog):
             )
             self._label_hint.setText(message)
             self._label_hint.setStyleSheet("color: #dc2626; font-size: 12px;")
+            self._label_hint.setWordWrap(True)
+            self._btn_convert_only.setVisible(bool(output_paths.get("can_convert_only")))
+
+    def _on_convert_only(self) -> None:
+        if not confirm_convert_only(self):
+            return
+        self._convert_only = True
+        self._btn_convert_only.hide()
+        self._btn_close.setEnabled(False)
+        self._progress_bar.setRange(0, 0)
+        self._label_status.setText("Enviando sem tarja...")
+        self._label_status.setStyleSheet("font-size: 14px; color: #111827;")
+        self._label_hint.setText("Isso pode levar alguns minutos.")
+        self._label_hint.setStyleSheet("color: #9ca3af; font-size: 12px;")
+        self._start_processing()
 
     def _format_output(self, paths: dict) -> str:
         parts = []
@@ -252,6 +318,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Converter e anonimizar (padrão).",
     )
     parser.add_argument(
+        "--so-converter",
+        action="store_true",
+        default=False,
+        help="PDF sem dados pessoais: enviar sem tarja, após confirmação na janela.",
+    )
+    parser.add_argument(
         "--output", "-o",
         type=str,
         default=None,
@@ -275,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
 
     app.setWindowIcon(QIcon(resource_path("icon.png")))
 
-    dialog = ProgressDialog(file_path, output_dir, mode)
+    dialog = ProgressDialog(file_path, output_dir, mode, convert_only=args.so_converter)
     dialog.show()
     app.exec()
     return 0

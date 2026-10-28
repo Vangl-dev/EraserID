@@ -467,6 +467,34 @@ sem as páginas. A revisão continua obrigatória e mostra o texto tarjado.
 
 ---
 
+### DECISION-020: "Só converter" para PDF sem dados pessoais
+
+**Status:** Aceita
+**Data:** 2026-10-27
+**Autor:** VanglDev
+
+#### Contexto
+Documentos sem dados pessoais (livros, manuais, hinários) podem ser bloqueados
+pela conferência da tarja: as regras confundem nomes de autores e números com
+dados pessoais. Nesse caso não há o que proteger, e o bloqueio impede a conversão.
+
+#### Decisão
+Uma opção "Só converter" envia o PDF ao MinerU sem tarja e grava só o
+`documento.md`, sem anonimização, mapa ou validação. A confirmação humana
+substitui a revisão da DECISION-017: a opção só vale depois de um "sim"
+explícito (janela de aviso, ou `--so-converter --confirmar` no CLI). A opção
+não é salva nas preferências e volta desmarcada. A janela de progresso oferece
+a opção quando a conferência bloqueia o envio. A cópia enviada continua sem
+metadados e com nome aleatório.
+
+#### Consequências
+- Sem a opção, nada muda: tarja, conferência e revisão continuam obrigatórias
+- Só PDF; DOCX/ODT seguem o caminho de sempre
+- Usar em documento com dados pessoais envia os dados: o aviso diz para nunca
+  usar em peças, processos ou documentos de clientes
+
+---
+
 ## Decisões Recentes
 
 | Data | DECISION | Status | Resumo |
@@ -490,6 +518,7 @@ sem as páginas. A revisão continua obrigatória e mostra o texto tarjado.
 | 2026-10-22 | DECISION-017 | Aceita | Revisão humana obrigatória antes do envio |
 | 2026-10-22 | DECISION-018 | Aceita | OCR local só para localizar os dados |
 | 2026-10-22 | DECISION-019 | Aceita | DOCX ao MinerU só por opção, tarjado no arquivo |
+| 2026-10-27 | DECISION-020 | Aceita | "Só converter": PDF sem dados pessoais vai sem tarja, com confirmação |
 
 ## Referências
 

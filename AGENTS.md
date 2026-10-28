@@ -13,6 +13,8 @@ mensagens e documentação seguem o idioma existente.
   O OCR local (Tesseract) só lê páginas digitalizadas para localizar os dados.
 - Nenhum envio sem revisão humana aprovada (DECISION-017): todo caminho novo que
   chame o MinerU precisa passar um `review_callback`.
+  Única exceção: "Só converter" (DECISION-020), PDF que o usuário confirmou não
+  ter dados pessoais; vai sem tarja, só depois da confirmação explícita.
 - Nunca envie, registre em log ou grave em relatório um dado pessoal em claro.
   Mensagens e logs informam só o tipo e a quantidade (ex.: "2 CPF").
 - Nunca abra ou use em testes os arquivos de `output/`, `reports/` ou qualquer
