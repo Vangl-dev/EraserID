@@ -623,6 +623,45 @@ def test_real_1_peticao_esaj_com_timbre_e_tarjada_sem_bloqueio(tmp_path):
         assert publico in final, publico  # protocolo e processo ficam
 
 
+# --- REAL-2: guia DARE-SP (linha digitável com blocos "NNNNNNNNNNN-D") ----------
+
+# Fictícios. A linha digitável tem blocos de 11 dígitos + "-D"; o número de controle
+# contém os mesmos 11 dígitos do terceiro bloco, como na guia real.
+DARE_LINHA = "85880000001-1 12345012345-1 98765432101-8 39020250305-9"
+DARE_CONTROLE = "298765432101390"
+
+
+@pytest.mark.parametrize("texto", [
+    f"código de barras: {DARE_LINHA}",
+    f"número de controle do DARE: {DARE_CONTROLE} valor: R$ 937,68",
+])
+def test_real_2_linha_digitavel_do_dare_nao_e_cpf(texto):
+    assert anonymize_markdown(texto).content == texto
+
+
+def test_real_2_cpf_seguido_de_hifen_e_texto_continua_detectado():
+    content = anonymize_markdown("CPF 123.456.789-09 - residente; CPF 12345678909.").content
+    assert "123.456.789-09" not in content and "12345678909" not in content
+
+
+def test_real_2_guia_dare_e_tarjada_sem_bloqueio(tmp_path):
+    source = tmp_path / "dare.pdf"
+    with fitz.open() as doc:
+        page = doc.new_page()
+        page.insert_textbox(fitz.Rect(72, 72, 520, 700), (
+            f"DARE-SP {DARE_LINHA}\nNome: MARIANA SOUZA FERREIRA, CPF 123.456.789-09\n"
+            f"Número do DARE: {DARE_CONTROLE}\nValor Total R$ 937,68\n"
+            f"Comprovante: número de controle do DARE: {DARE_CONTROLE} "
+            f"código de barras: {DARE_LINHA}"), fontname="helv", fontsize=10)
+        doc.save(source)
+
+    result = redact_pdf(source, tmp_path / "tarjado.pdf")
+
+    final = _text(result.pdf_path)
+    assert "123.456.789-09" not in final and "MARIANA" not in final
+    assert DARE_CONTROLE in final and "98765432101-8" in final  # números da guia ficam
+
+
 # --- Segundo teste real (contestação, Vara da Família) --------------------------
 
 

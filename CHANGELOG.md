@@ -55,6 +55,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Trechos jurídicos em maiúsculas não viram mais PESSOA (ANON-009); perfis "@usuario" viram `[PERFIL_n]` (ANON-010); nomes após parentesco são detectados (ANON-011)
 - Botões "Abrir Anonimizado" e "Abrir Pasta": desativados com dica quando o arquivo não existe, abertos pelo Qt (Wayland) e com aviso de falha (BUG-014)
 
+### Correções da guia DARE (REAL-2)
+
+- Bloco da linha digitável ("98765432101-8") não é mais tomado por CPF ou telefone; a guia DARE-SP e o comprovante de pagamento não bloqueiam mais o envio
+
 ### Correções do teste real (REAL-1)
 
 - Números de documento (CPF, CNPJ, RG, CEP, telefone, conta) não são mais detectados dentro de códigos maiores: protocolo do e-SAJ e número do processo sem pontuação deixavam de bloquear o envio

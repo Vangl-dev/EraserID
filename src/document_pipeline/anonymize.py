@@ -141,12 +141,14 @@ COMPANY_PATTERN = re.compile(
 # número do processo sem pontuação viravam CPF (REAL-1). "nº123..." continua valendo.
 NUM_START = r"(?<![0-9A-Za-z])"
 NUM_END = r"(?![0-9A-Za-z])"
-CPF_PATTERN = NUM_START + r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}" + NUM_END
+# 11 dígitos seguidos de "-D" ou ".D" são bloco de linha digitável ("98765432101-8",
+# guia DARE), não CPF: no CPF o hífen vem antes dos 2 últimos dígitos (REAL-2).
+CPF_PATTERN = NUM_START + r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}" + NUM_END + r"(?![-.]\d)"
 CNPJ_PATTERN = NUM_START + r"\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}" + NUM_END
 RG_PATTERN = NUM_START + r"\d{1,2}\.?\d{3}\.?\d{3}-?[\dXx]" + NUM_END
 CEP_PATTERN = NUM_START + r"\d{5}-?\d{3}" + NUM_END
 CONTA_PATTERN = NUM_START + r"\d{5,9}-\d{1,2}" + NUM_END + r"(?!\.\d)"
-PHONE_PATTERNS = [NUM_START + p + NUM_END for p in (
+PHONE_PATTERNS = [NUM_START + p + NUM_END + r"(?![-.]\d)" for p in (
     r"\(\d{2}\)\s*\d{4,5}-?\d{4}", r"\d{2}\s*\d{4,5}-?\d{4}", r"\d{4,5}-\d{4}")]
 
 
