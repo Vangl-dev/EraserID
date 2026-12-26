@@ -55,7 +55,7 @@ def test_busca_ignora_ruido_comum_do_ocr(ruido, limpo):
 def test_arroba_lida_como_q_ou_e_comercial_e_equivalente():
     real = fold_for_search("mariana.ferreira@exemplo.com.br")
     for lido in ("mariana.ferreiraQexemplo.com.br", "mariana.ferreira&exemplo.com.br",
-                 "mariana.ferreira©exemplo.com.br"):
+                 "mariana.ferreira©exemplo.com.br", "mariana.ferreiraQ&Qexemplo.com.br"):
         assert fold_for_search(lido) == real
 
 
@@ -63,6 +63,10 @@ def test_arroba_lida_como_q_ou_e_comercial_e_equivalente():
                                   "contato©escritorio.adv.br"])
 def test_email_com_arroba_mal_lida_e_reconhecido(lido):
     assert "@" in fix_ocr_emails(f"e-mail {lido}, telefone")
+
+
+def test_ocr_2_arroba_lida_como_varios_sinais_vira_uma_so():
+    assert fix_ocr_emails("mariana.ferreiraQ&Qexemplo.com.br") == "mariana.ferreira@exemplo.com.br"
 
 
 @pytest.mark.parametrize("texto", ["Quinta Turma", "Qualificação das partes", "S&P Global", "www.tjsp.jus.br"])

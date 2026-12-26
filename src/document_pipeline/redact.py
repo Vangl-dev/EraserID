@@ -43,8 +43,10 @@ PLACEHOLDER_RE = re.compile(r"\[([A-Z]+)_\d+\]")
 # comum fica: faz parte de CPF, telefone e CEP.
 _OCR_NOISE = str.maketrans("", "", "“”\"'‘’|«»`´^~—–")
 _AT_LOOKALIKES = str.maketrans({"@": "q", "&": "q", "©": "q", "®": "q"})
+# Um único "@" pode virar vários sinais ("Q&Q", OCR-2).
+_AT_RUN = re.compile(r"q{2,}")
 OCR_EMAIL_PATTERN = re.compile(
-    r"\b([\w.+-]{2,})[Q&©®]([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|adv|gov|edu|jus|br)(?:\.br)?)\b"
+    r"\b([\w.+-]{2,}?)[Q@&©®]{1,3}([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|adv|gov|edu|jus|br)(?:\.br)?)\b"
 )
 IGNORED_METADATA = {"format", "encryption"}
 
@@ -101,12 +103,12 @@ def _normalize(text: str) -> str:
 
 
 def fold_for_search(text: str) -> str:
-    """Forma de comparação tolerante a OCR: sem aspas e barras soltas, "@" ~ "Q"."""
-    return text.casefold().translate(_OCR_NOISE).translate(_AT_LOOKALIKES)
+    """Forma de comparação tolerante a OCR: sem aspas e barras soltas, "@" ~ "Q" ~ "Q&Q"."""
+    return _AT_RUN.sub("q", text.casefold().translate(_OCR_NOISE).translate(_AT_LOOKALIKES))
 
 
 def fix_ocr_emails(text: str) -> str:
-    """Devolve o "@" a e-mails que o OCR leu como "Q", "&" ou "©"."""
+    """Devolve o "@" a e-mails que o OCR leu como "Q", "&", "©" ou "Q&Q"."""
     return OCR_EMAIL_PATTERN.sub(r"\1@\2", text)
 
 

@@ -26,6 +26,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - O PDF é tarjado localmente antes do envio ao MinerU; antes, o arquivo original era enviado (DECISION-015)
 - Conferência do PDF tarjado bloqueia o envio se restar algum dado detectado
 - Metadados, anexos, links e scripts são removidos da cópia enviada
+- **OCR-2** e-mail em página digitalizada escapava da tarja quando o OCR lia "@" como "Q&Q"
 - O nome do arquivo enviado é aleatório
 - Cada página é enviada uma única vez (antes, o documento inteiro era reenviado a cada página)
 - PDFs digitalizados são recusados; DOCX/ODT/TXT/HTML passam a ser convertidos localmente
